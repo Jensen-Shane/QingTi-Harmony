@@ -31,6 +31,7 @@
 
 - [题库 zip 制作流程](https://github.com/Jensen-Shane/QingTi/blob/main/docs/题库zip制作流程.md)
 - [题库导入格式制作报告](https://github.com/Jensen-Shane/QingTi/blob/main/docs/题库导入格式制作报告.md)
+- [AI 制作技能](skills/qingti-bank-zip/SKILL.md)（题库 `.zip` 制作 Skill，与 Android 版共用，含模板、完整格式规范与离线校验打包脚本）
 - [交通工程学示例题库](https://github.com/Jensen-Shane/QingTi/blob/main/examples/交通工程学_示例题库.zip)
 - [测量学示例题库](https://github.com/Jensen-Shane/QingTi/blob/main/examples/测量学_示例题库.zip)
 
@@ -76,6 +77,7 @@ entry/src/main/ets/
   ui/                         首页、题库、练习、背题、考试、统计、设置等页面
   pages/Index.ets             根页面与 HdsTabs 导航
 entry/src/main/resources/     资源与图标
+skills/qingti-bank-zip/       题库 .zip 制作 Skill（模板、规范与校验打包脚本）
 ```
 
 ## 说明
