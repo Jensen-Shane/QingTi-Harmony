@@ -1,0 +1,407 @@
+import { common } from '@kit.AbilityKit';
+import { picker } from '@kit.CoreFileKit';
+import { FONT_LABELS, Settings, THEME_LABELS } from '../data/Settings';
+import { exportBackup } from '../data/Backup';
+import { Palette, palette } from './Theme';
+
+class OptionItem {
+  label: string = '';
+  value: number = 0;
+
+  constructor(label: string, value: number) {
+    this.label = label;
+    this.value = value;
+  }
+}
+
+const THEME_OPTIONS: OptionItem[] = [
+  new OptionItem(THEME_LABELS[0], 0),
+  new OptionItem(THEME_LABELS[1], 1),
+  new OptionItem(THEME_LABELS[2], 2)
+];
+
+const FONT_OPTIONS: OptionItem[] = [
+  new OptionItem(FONT_LABELS[0], 0),
+  new OptionItem(FONT_LABELS[1], 1),
+  new OptionItem(FONT_LABELS[2], 2),
+  new OptionItem(FONT_LABELS[3], 3)
+];
+
+function pad2(v: number): string {
+  return v < 10 ? ('0' + v.toString()) : v.toString();
+}
+
+function stampText(): string {
+  const now = new Date();
+  return now.getFullYear().toString() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '_' +
+    pad2(now.getHours()) + pad2(now.getMinutes());
+}
+
+@Component
+export struct SettingsView {
+  @Prop dark: boolean = false;
+  @Prop @Watch('onTick') tick: number = 0;
+  onNotice: (title: string, msg: string) => void = (title: string, msg: string) => {};
+  onBusy: (busy: boolean, text: string) => void = (busy: boolean, text: string) => {};
+  onChanged: () => void = () => {};
+  onRestorePicked: (uri: string) => void = (uri: string) => {};
+  @State themeMode: number = 0;
+  @State fontLevel: number = 1;
+  @State instant: boolean = true;
+  @State autoRemove: boolean = false;
+  @State working: boolean = false;
+
+  aboutToAppear(): void {
+    this.syncFromSettings();
+  }
+
+  onTick(): void {
+    this.syncFromSettings();
+  }
+
+  private p(): Palette {
+    return palette(this.dark);
+  }
+
+  private syncFromSettings(): void {
+    this.themeMode = Settings.themeMode;
+    this.fontLevel = Settings.fontLevel;
+    this.instant = Settings.instantFeedback;
+    this.autoRemove = Settings.autoRemoveWrong;
+  }
+
+  private chooseTheme(mode: number): void {
+    Settings.setThemeMode(mode);
+    this.themeMode = Settings.themeMode;
+  }
+
+  private chooseFont(level: number): void {
+    Settings.setFontLevel(level);
+    this.fontLevel = Settings.fontLevel;
+  }
+
+  private async exportFlow(): Promise<void> {
+    if (this.working) {
+      return;
+    }
+    let uris: string[] = [];
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const vp = new picker.DocumentViewPicker(ctx);
+      const options = new picker.DocumentSaveOptions();
+      options.newFileNames = ['轻题备份_' + stampText() + '.zip'];
+      uris = await vp.save(options);
+    } catch (e) {
+      const err = e as Error;
+      const msg = err.message.length > 0 ? err.message : '无法打开保存位置选择器';
+      if (msg.includes('cancel') || msg.includes('取消')) {
+        return;
+      }
+      this.onNotice('无法导出', msg);
+      return;
+    }
+    if (uris === undefined || uris === null || uris.length === 0) {
+      return;
+    }
+    this.working = true;
+    this.onBusy(true, '正在导出备份…');
+    await new Promise<void>((resolve) => {
+      setTimeout(() => {
+        resolve();
+      }, 40);
+    });
+    try {
+      await exportBackup(uris[0]);
+      this.working = false;
+      this.onBusy(false, '');
+      this.onNotice('提示', '备份已导出（题库、图片、进度、错题、收藏、统计与设置）');
+    } catch (e) {
+      const err = e as Error;
+      this.working = false;
+      this.onBusy(false, '');
+      this.onNotice('提示', '导出失败：' + (err.message.length > 0 ? err.message : '无法写入所选位置'));
+    }
+  }
+
+  private async pickRestoreFlow(): Promise<void> {
+    if (this.working) {
+      return;
+    }
+    let uris: string[] = [];
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const vp = new picker.DocumentViewPicker(ctx);
+      const options = new picker.DocumentSelectOptions();
+      options.maxSelectNumber = 1;
+      uris = await vp.select(options);
+    } catch (e) {
+      const err = e as Error;
+      const msg = err.message.length > 0 ? err.message : '无法打开文件选择器';
+      if (msg.includes('cancel') || msg.includes('取消')) {
+        return;
+      }
+      this.onNotice('无法选择文件', msg);
+      return;
+    }
+    if (uris === undefined || uris === null || uris.length === 0) {
+      return;
+    }
+    this.onRestorePicked(uris[0]);
+  }
+
+  build() {
+    Column() {
+      Scroll() {
+          Column() {
+            Text('设置')
+              .fontSize(24)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.p().text)
+              .width('100%')
+
+            // 外观
+            Column() {
+              Text('外观')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().primary)
+                .width('100%')
+              Text('主题')
+                .fontSize(13)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 12 })
+              Row({ space: 8 }) {
+                ForEach(THEME_OPTIONS, (o: OptionItem) => {
+                  Text(o.label)
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.themeMode === o.value ? this.p().onPrimaryContainer : this.p().text)
+                    .textAlign(TextAlign.Center)
+                    .layoutWeight(1)
+                    .padding({ top: 10, bottom: 10 })
+                    .backgroundColor(this.themeMode === o.value ? this.p().primaryContainer : this.p().surfaceAlt)
+                    .border({
+                      width: 1,
+                      color: this.themeMode === o.value ? this.p().primary : this.p().border,
+                      radius: 10
+                    })
+                    .borderRadius(10)
+                    .onClick(() => {
+                      this.chooseTheme(o.value);
+                    })
+                }, (o: OptionItem) => 'theme_' + o.value + '_' + this.themeMode + '_' + this.dark)
+              }
+              .width('100%')
+              .margin({ top: 8 })
+
+              Text('字号')
+                .fontSize(13)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 16 })
+              Row({ space: 8 }) {
+                ForEach(FONT_OPTIONS, (o: OptionItem) => {
+                  Text(o.label)
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.fontLevel === o.value ? this.p().onPrimaryContainer : this.p().text)
+                    .textAlign(TextAlign.Center)
+                    .layoutWeight(1)
+                    .padding({ top: 10, bottom: 10 })
+                    .backgroundColor(this.fontLevel === o.value ? this.p().primaryContainer : this.p().surfaceAlt)
+                    .border({
+                      width: 1,
+                      color: this.fontLevel === o.value ? this.p().primary : this.p().border,
+                      radius: 10
+                    })
+                    .borderRadius(10)
+                    .onClick(() => {
+                      this.chooseFont(o.value);
+                    })
+                }, (o: OptionItem) => 'font_' + o.value + '_' + this.fontLevel + '_' + this.dark)
+              }
+              .width('100%')
+              .margin({ top: 8 })
+              Text('文字随字号缩放；公式、表格保持原比例，避免变形。')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 8 })
+            }
+            .width('100%')
+            .padding(16)
+            .margin({ top: 18 })
+            .backgroundColor(this.p().surface)
+            .border({ width: 1, color: this.p().divider, radius: 16 })
+            .borderRadius(16)
+            .alignItems(HorizontalAlign.Start)
+
+            // 答题
+            Column() {
+              Text('答题')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().primary)
+                .width('100%')
+              Row() {
+                Column() {
+                  Text('即时判题')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.p().text)
+                    .width('100%')
+                  Text('练习时选完/提交立刻显示对错与解析；关闭后选好答案点提交才判')
+                    .fontSize(12)
+                    .lineHeight(17)
+                    .fontColor(this.p().secondary)
+                    .width('100%')
+                    .margin({ top: 2 })
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+                Toggle({ type: ToggleType.Switch, isOn: this.instant })
+                  .selectedColor(this.p().primary)
+                  .margin({ left: 10 })
+                  .onChange((isOn: boolean) => {
+                    Settings.setInstantFeedback(isOn);
+                    this.instant = Settings.instantFeedback;
+                  })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              .margin({ top: 14 })
+
+              Row() {
+                Column() {
+                  Text('错题做对后自动移出')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.p().text)
+                    .width('100%')
+                  Text('关闭时做对只标「已订正」并保留，需手动移出错题本')
+                    .fontSize(12)
+                    .lineHeight(17)
+                    .fontColor(this.p().secondary)
+                    .width('100%')
+                    .margin({ top: 2 })
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+                Toggle({ type: ToggleType.Switch, isOn: this.autoRemove })
+                  .selectedColor(this.p().primary)
+                  .margin({ left: 10 })
+                  .onChange((isOn: boolean) => {
+                    Settings.setAutoRemoveWrong(isOn);
+                    this.autoRemove = Settings.autoRemoveWrong;
+                  })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              .margin({ top: 14 })
+            }
+            .width('100%')
+            .padding(16)
+            .margin({ top: 14 })
+            .backgroundColor(this.p().surface)
+            .border({ width: 1, color: this.p().divider, radius: 16 })
+            .borderRadius(16)
+            .alignItems(HorizontalAlign.Start)
+
+            // 数据备份
+            Column() {
+              Text('数据备份')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().primary)
+                .width('100%')
+              Text('备份包含全部题库、图片、做题进度、错题、收藏与设置，仅保存在你选择的文件里。')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 10 })
+              Row({ space: 10 }) {
+                Text('导出备份')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.p().onPrimary)
+                  .textAlign(TextAlign.Center)
+                  .layoutWeight(1)
+                  .height(44)
+                  .backgroundColor(this.p().primary)
+                  .borderRadius(10)
+                  .opacity(this.working ? 0.5 : 1)
+                  .enabled(!this.working)
+                  .onClick(() => {
+                    this.exportFlow();
+                  })
+                Text('导入恢复')
+                  .fontSize(14)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.p().text)
+                  .textAlign(TextAlign.Center)
+                  .layoutWeight(1)
+                  .height(44)
+                  .backgroundColor(this.p().surfaceAlt)
+                  .border({ width: 1, color: this.p().border, radius: 10 })
+                  .borderRadius(10)
+                  .opacity(this.working ? 0.5 : 1)
+                  .enabled(!this.working)
+                  .onClick(() => {
+                    this.pickRestoreFlow();
+                  })
+              }
+              .width('100%')
+              .margin({ top: 12 })
+            }
+            .width('100%')
+            .padding(16)
+            .margin({ top: 14 })
+            .backgroundColor(this.p().surface)
+            .border({ width: 1, color: this.p().divider, radius: 16 })
+            .borderRadius(16)
+            .alignItems(HorizontalAlign.Start)
+
+            // 关于
+            Column() {
+              Text('关于')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().primary)
+                .width('100%')
+              Text('轻题 0.2.1')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().text)
+                .width('100%')
+                .margin({ top: 10 })
+              Text('自用离线刷题，无账号、无广告、不申请网络权限。')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 4 })
+            }
+            .width('100%')
+            .padding(16)
+            .margin({ top: 14 })
+            .backgroundColor(this.p().surface)
+            .border({ width: 1, color: this.p().divider, radius: 16 })
+            .borderRadius(16)
+            .alignItems(HorizontalAlign.Start)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 10, bottom: 124 })
+          .alignItems(HorizontalAlign.Start)
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .align(Alignment.TopStart)
+        .scrollBar(BarState.Off)
+      }
+    .width('100%')
+    .height('100%')
+  }
+}
