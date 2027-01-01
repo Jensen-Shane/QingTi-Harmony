@@ -11,6 +11,8 @@ import {
 import { RichBlocks } from '../render/RichText';
 import { Palette, palette, typeColors } from './Theme';
 
+const AUTO_NEXT_DELAY_MS: number = 180;
+
 @Component
 export struct PracticeView {
   @Prop dark: boolean = false;
@@ -35,6 +37,7 @@ export struct PracticeView {
   @State strokeCount: number = 0;
   @State sheetFavs: string[] = [];
   @State sheetWrong: string[] = [];
+  @State qNavForward: boolean = true;
 
   private currentBankId: number = 0;
   private requestMode: PracticeMode = PracticeMode.CHAPTER;
@@ -48,11 +51,53 @@ export struct PracticeView {
   private scroller: Scroller = new Scroller();
   private canvasSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private scratchCtx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.canvasSettings);
+  private autoNextTimer: number = -1;
+  private autoNextToken: number = 0;
 
   aboutToAppear(): void {
     if (this.request !== null) {
       this.loadRequest(this.request);
     }
+  }
+
+  aboutToDisappear(): void {
+    this.cancelAutoNext();
+  }
+
+  private cancelAutoNext(): void {
+    this.autoNextToken++;
+    if (this.autoNextTimer >= 0) {
+      clearTimeout(this.autoNextTimer);
+      this.autoNextTimer = -1;
+    }
+  }
+
+  /** 答对后按设置延迟跳下一题；用户手动切题/打开面板时自动取消。 */
+  private scheduleAutoNext(): void {
+    this.cancelAutoNext();
+    if (!Settings.autoNextOnCorrect) {
+      return;
+    }
+    const q = this.currentQuestion();
+    if (q === null || this.finished) {
+      return;
+    }
+    const qid = q.qid;
+    const token = this.autoNextToken;
+    this.autoNextTimer = setTimeout(() => {
+      if (token !== this.autoNextToken) {
+        return;
+      }
+      this.autoNextTimer = -1;
+      if (!Settings.autoNextOnCorrect || this.finished) {
+        return;
+      }
+      const cur = this.currentQuestion();
+      if (cur === null || cur.qid !== qid || this.draft.result !== RES_CORRECT) {
+        return;
+      }
+      this.next();
+    }, AUTO_NEXT_DELAY_MS);
   }
 
   private p(): Palette {
@@ -136,6 +181,8 @@ export struct PracticeView {
   }
 
   private loadRequest(req: PracticeRequest): void {
+    this.cancelAutoNext();
+    this.qNavForward = true;
     this.sheetTab = -1;
     this.editing = false;
     this.currentBankId = req.bankId;
@@ -256,6 +303,8 @@ export struct PracticeView {
     if (i < 0 || i >= this.questions.length) {
       return;
     }
+    this.cancelAutoNext();
+    this.qNavForward = i >= this.index;
     this.index = i;
     this.finished = false;
     this.scratchOpen = false;
@@ -270,6 +319,7 @@ export struct PracticeView {
   }
 
   private next(): void {
+    this.cancelAutoNext();
     if (this.finished) {
       return;
     }
@@ -285,6 +335,7 @@ export struct PracticeView {
   }
 
   private prev(): void {
+    this.cancelAutoNext();
     if (this.finished) {
       this.finished = false;
       this.scrollTop();
@@ -296,6 +347,8 @@ export struct PracticeView {
   }
 
   private restart(): void {
+    this.cancelAutoNext();
+    this.qNavForward = true;
     if (this.questions.length === 0) {
       return;
     }
@@ -315,6 +368,12 @@ export struct PracticeView {
   private reopen(): void {
     this.finished = false;
     this.scrollTop();
+  }
+
+  private leave(): void {
+    this.cancelAutoNext();
+    this.editing = false;
+    this.onBack();
   }
 
   private clickOption(q: Question, letter: string): void {
@@ -342,6 +401,9 @@ export struct PracticeView {
         d.result = res;
         this.commitDraft(d);
         this.record(res);
+        if (res === RES_CORRECT) {
+          this.scheduleAutoNext();
+        }
       } else {
         this.commitDraft(d);
       }
@@ -363,6 +425,9 @@ export struct PracticeView {
       d.result = res;
       this.commitDraft(d);
       this.record(res);
+      if (res === RES_CORRECT) {
+        this.scheduleAutoNext();
+      }
     } else if (q.type === QType.FILL) {
       if (!this.fillComplete(q)) {
         return;
@@ -373,6 +438,9 @@ export struct PracticeView {
       d.result = res;
       this.commitDraft(d);
       this.record(res);
+      if (res === RES_CORRECT) {
+        this.scheduleAutoNext();
+      }
     }
   }
 
@@ -419,6 +487,9 @@ export struct PracticeView {
     d.result = result;
     this.commitDraft(d);
     this.record(result);
+    if (result === RES_CORRECT) {
+      this.scheduleAutoNext();
+    }
   }
 
   private overrideCorrect(): void {
@@ -436,6 +507,7 @@ export struct PracticeView {
     d.overridden = true;
     this.commitDraft(d);
     this.reloadQstate();
+    this.scheduleAutoNext();
   }
 
   private toggleFavorite(): void {
@@ -931,6 +1003,7 @@ export struct PracticeView {
   }
 
   private openSheet(tab: number): void {
+    this.cancelAutoNext();
     this.refreshSheetInfo();
     this.sheetTab = tab;
   }
@@ -1515,7 +1588,7 @@ export struct PracticeView {
             .padding({ left: 22, right: 22, top: 11, bottom: 11 })
             .backgroundColor(this.p().primary)
             .borderRadius(10)
-            .onClick(() => this.onBack())
+            .onClick(() => this.leave())
         }
         .margin({ top: 6 })
 
@@ -1553,7 +1626,7 @@ export struct PracticeView {
         .backgroundColor(this.p().primary)
         .borderRadius(10)
         .margin({ top: 6 })
-        .onClick(() => this.onBack())
+        .onClick(() => this.leave())
     }
     .width('100%')
     .layoutWeight(1)
@@ -1868,7 +1941,7 @@ export struct PracticeView {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.p().primary)
             .padding({ left: 6, right: 6, top: 8, bottom: 8 })
-            .onClick(() => this.onBack())
+            .onClick(() => this.leave())
           Column({ space: 1 }) {
             Text(this.requestTitle())
               .fontSize(15)
@@ -1928,7 +2001,16 @@ export struct PracticeView {
           Scroll(this.scroller) {
             Column() {
               ForEach(this.visibleQuestion(), (q: Question) => {
-                this.questionBody(q)
+                Column() {
+                  this.questionBody(q)
+                }
+                .width('100%')
+                .transition(TransitionEffect.asymmetric(
+                  TransitionEffect.translate({ x: this.qNavForward ? 24 : -24, y: 0 })
+                    .combine(TransitionEffect.OPACITY)
+                    .animation({ duration: 210, curve: Curve.EaseOut }),
+                  TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.EaseIn })
+                ))
               }, (q: Question) => q.qid + '_body_' + this.index + '_' + this.dark)
             }
             .width('100%')

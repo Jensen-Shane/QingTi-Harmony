@@ -5,6 +5,7 @@ import { COLOR_THEME_COUNT, normalizeColorTheme } from '../ui/Theme';
 
 const KEY_INSTANT = 'settings_instant_feedback';
 const KEY_AUTO_REMOVE = 'settings_auto_remove_wrong';
+const KEY_AUTO_NEXT = 'settings_auto_next_correct';
 const KEY_THEME = 'settings_theme_mode';
 const KEY_COLOR_THEME = 'settings_color_theme';
 const KEY_FONT = 'settings_font_level';
@@ -16,6 +17,8 @@ export const THEME_LABELS: string[] = ['跟随系统', '浅色', '深色'];
 export class Settings {
   static instantFeedback: boolean = true;
   static autoRemoveWrong: boolean = false;
+  /** 练习时答对后自动跳到下一题 */
+  static autoNextOnCorrect: boolean = false;
   /** 0 跟随系统，1 浅色，2 深色 */
   static themeMode: number = 0;
   /** 配色方案 0..COLOR_THEME_COUNT-1，见 COLOR_THEME_NAMES */
@@ -35,11 +38,12 @@ export class Settings {
   static load(): void {
     Settings.instantFeedback = true;
     Settings.autoRemoveWrong = false;
+    Settings.autoNextOnCorrect = false;
     Settings.themeMode = 0;
     Settings.colorTheme = 0;
     Settings.fontLevel = 1;
     try {
-      const kv = Db.getKvs([KEY_INSTANT, KEY_AUTO_REMOVE, KEY_THEME, KEY_COLOR_THEME, KEY_FONT]);
+      const kv = Db.getKvs([KEY_INSTANT, KEY_AUTO_REMOVE, KEY_AUTO_NEXT, KEY_THEME, KEY_COLOR_THEME, KEY_FONT]);
       const a = kv.get(KEY_INSTANT);
       if (a !== undefined) {
         Settings.instantFeedback = a !== '0';
@@ -47,6 +51,10 @@ export class Settings {
       const b = kv.get(KEY_AUTO_REMOVE);
       if (b !== undefined) {
         Settings.autoRemoveWrong = b === '1';
+      }
+      const n = kv.get(KEY_AUTO_NEXT);
+      if (n !== undefined) {
+        Settings.autoNextOnCorrect = n === '1';
       }
       const t = kv.get(KEY_THEME);
       if (t !== undefined) {
@@ -72,6 +80,7 @@ export class Settings {
     } catch (e) {
       Settings.instantFeedback = true;
       Settings.autoRemoveWrong = false;
+      Settings.autoNextOnCorrect = false;
       Settings.themeMode = 0;
       Settings.colorTheme = 0;
       Settings.fontLevel = 1;
@@ -227,6 +236,15 @@ export class Settings {
     Settings.autoRemoveWrong = v;
     try {
       Db.putKv(KEY_AUTO_REMOVE, v ? '1' : '0');
+    } catch (e) {
+      // 忽略写入失败
+    }
+  }
+
+  static setAutoNextOnCorrect(v: boolean): void {
+    Settings.autoNextOnCorrect = v;
+    try {
+      Db.putKv(KEY_AUTO_NEXT, v ? '1' : '0');
     } catch (e) {
       // 忽略写入失败
     }

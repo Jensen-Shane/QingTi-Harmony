@@ -62,6 +62,7 @@ export struct SettingsView {
   @State fontLevel: number = 1;
   @State instant: boolean = true;
   @State autoRemove: boolean = false;
+  @State autoNext: boolean = false;
   @State working: boolean = false;
 
   aboutToAppear(): void {
@@ -81,6 +82,7 @@ export struct SettingsView {
     this.fontLevel = Settings.fontLevel;
     this.instant = Settings.instantFeedback;
     this.autoRemove = Settings.autoRemoveWrong;
+    this.autoNext = Settings.autoNextOnCorrect;
   }
 
   private chooseTheme(mode: number): void {
@@ -363,6 +365,34 @@ export struct SettingsView {
 
               Row() {
                 Column() {
+                  Text('答对后自动下一题')
+                    .fontSize(14)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.p().text)
+                    .width('100%')
+                  Text('练习时答对后自动跳到下一题；答错不跳转，模拟考试不受影响')
+                    .fontSize(12)
+                    .lineHeight(17)
+                    .fontColor(this.p().secondary)
+                    .width('100%')
+                    .margin({ top: 2 })
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+                Toggle({ type: ToggleType.Switch, isOn: this.autoNext })
+                  .selectedColor(this.p().primary)
+                  .margin({ left: 10 })
+                  .onChange((isOn: boolean) => {
+                    Settings.setAutoNextOnCorrect(isOn);
+                    this.autoNext = Settings.autoNextOnCorrect;
+                  })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              .margin({ top: 14 })
+
+              Row() {
+                Column() {
                   Text('错题做对后自动移出')
                     .fontSize(14)
                     .fontWeight(FontWeight.Medium)
@@ -459,7 +489,7 @@ export struct SettingsView {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().primary)
                 .width('100%')
-              Text('轻题 0.2.2')
+              Text('轻题 0.2.3')
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().text)
