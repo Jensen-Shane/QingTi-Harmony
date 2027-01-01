@@ -25,6 +25,7 @@ class AnswerCell {
 @Component
 export struct ExamView {
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   request: ExamRequest | null = null;
   @Link sheetOpen: boolean;
   @Link dialog: number;
@@ -76,7 +77,7 @@ export struct ExamView {
   }
 
   private p(): Palette {
-    return palette(this.dark);
+    return palette(this.dark, this.colorTheme);
   }
 
   private loadQuestions(req: ExamRequest): Question[] {
@@ -1326,7 +1327,7 @@ export struct ExamView {
                 }, (k: number) => 'pad_' + ri + '_' + k)
               }
               .width('100%')
-            }, (row: AnswerCell[], ri: number) => 'row_' + ri + '_' + this.answerSheetSig() + '_' + this.dark)
+            }, (row: AnswerCell[], ri: number) => 'row_' + ri + '_' + this.answerSheetSig() + '_' + this.dark + '_' + this.colorTheme)
           }
           .width('100%')
         }
@@ -1423,6 +1424,7 @@ export struct ExamView {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1489,6 +1491,7 @@ export struct ExamView {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1554,6 +1557,7 @@ export struct ExamView {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder

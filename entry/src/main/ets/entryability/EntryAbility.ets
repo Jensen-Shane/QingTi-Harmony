@@ -4,31 +4,22 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppEnv } from '../data/AppEnv';
 import { Db } from '../data/Db';
 import { Settings } from '../data/Settings';
+import { palette } from '../ui/Theme';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   private mainWin: window.Window | null = null;
 
-  private syncTheme(mode: ConfigurationConstant.ColorMode | undefined): void {
-    let current = mode;
-    if (current === undefined) {
-      current = this.context.config.colorMode;
-    }
-    Settings.systemDark = current === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-    if (Settings.themeMode === 0) {
-      Settings.applyTheme();
-    }
-  }
-
   private applyBars(dark: boolean): void {
     if (this.mainWin === null) {
       return;
     }
     try {
+      const p = palette(dark, Settings.colorTheme);
       this.mainWin.setWindowSystemBarProperties({
-        statusBarColor: dark ? '#101418' : '#F1F3F5',
-        navigationBarColor: dark ? '#101418' : '#F1F3F5',
+        statusBarColor: p.bg,
+        navigationBarColor: p.bg,
         statusBarContentColor: dark ? '#FFFFFF' : '#182431',
         navigationBarContentColor: dark ? '#FFFFFF' : '#182431'
       }).catch(() => {
@@ -56,12 +47,11 @@ export default class EntryAbility extends UIAbility {
     Settings.onThemeChanged = (dark: boolean) => {
       this.applyBars(dark);
     };
+    Settings.appContext = this.context.getApplicationContext();
+    Settings.systemReady = false;
     try {
       Db.init(this.context);
       Settings.load();
-      Settings.appContext = this.context.getApplicationContext();
-      Settings.applyTheme();
-      Settings.applyFontScale();
       AppEnv.initialized = true;
     } catch (e) {
       const err = e as Error;
@@ -70,13 +60,16 @@ export default class EntryAbility extends UIAbility {
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
-    if (Settings.themeMode === 0) {
-      Settings.systemDark = newConfig.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-      Settings.applyTheme();
+    // 强制浅色/深色时忽略系统色彩配置，保留真实系统明暗记录，切换到跟随系统时再校准
+    if (Settings.themeMode !== 0) {
+      return;
     }
+    const dark = newConfig.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    Settings.onSystemColorChanged(dark);
   }
 
   onDestroy(): void {
+    Settings.systemReady = false;
     Settings.onThemeChanged = null;
     Settings.appContext = null;
     hilog.info(DOMAIN, 'QingTi', '%{public}s', 'Ability onDestroy');
@@ -89,12 +82,15 @@ export default class EntryAbility extends UIAbility {
     } catch (e) {
       this.mainWin = null;
     }
+    // 页面加载前应用非标准字号，保证首帧字号正确
+    Settings.applyFontScale();
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, 'QingTi', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
         return;
       }
-      Settings.applyFontScale();
+      Settings.systemReady = true;
+      Settings.applySystemColorMode();
     });
   }
 

@@ -78,6 +78,7 @@ export function copyDirRecursive(srcDir: string, destDir: string, skipMd: boolea
 
 export class Db {
   private static store: relationalStore.RdbStore | null = null;
+  private static readonly DB_VERSION = 1;
 
   static init(context: common.UIAbilityContext): void {
     if (Db.store !== null) {
@@ -88,27 +89,31 @@ export class Db {
       securityLevel: relationalStore.SecurityLevel.S1
     };
     const store = relationalStore.getRdbStoreSync(context, config);
-    store.executeSync('CREATE TABLE IF NOT EXISTS banks(' +
-      'id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, asset_dir TEXT, ' +
-      'created_at INTEGER, updated_at INTEGER)');
-    store.executeSync('CREATE TABLE IF NOT EXISTS chapters(' +
-      'id INTEGER PRIMARY KEY AUTOINCREMENT, bank_id INTEGER, title TEXT, ord INTEGER DEFAULT 0, ' +
-      'UNIQUE(bank_id, title))');
-    store.executeSync('CREATE TABLE IF NOT EXISTS questions(' +
-      'bank_id INTEGER, qid TEXT, chapter_id INTEGER, ord INTEGER, type TEXT, stem TEXT, ' +
-      'options_json TEXT, answer_json TEXT, explanation TEXT, points REAL, PRIMARY KEY(bank_id, qid))');
-    store.executeSync('CREATE TABLE IF NOT EXISTS qstate(' +
-      'bank_id INTEGER, qid TEXT, wrong INTEGER DEFAULT 0, corrected INTEGER DEFAULT 0, ' +
-      'favorite INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0, corrects REAL DEFAULT 0, ' +
-      'last_result TEXT, updated_at INTEGER DEFAULT 0, PRIMARY KEY(bank_id, qid))');
-    store.executeSync('CREATE TABLE IF NOT EXISTS attempts(' +
-      'id INTEGER PRIMARY KEY AUTOINCREMENT, bank_id INTEGER, qid TEXT, ts INTEGER, ' +
-      'result REAL, mode TEXT)');
-    store.executeSync('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)');
-    store.executeSync('CREATE INDEX IF NOT EXISTS idx_q_bank_ch ON questions(bank_id, chapter_id, ord)');
-    store.executeSync('CREATE INDEX IF NOT EXISTS idx_state_bank ON qstate(bank_id, wrong, favorite)');
-    store.executeSync('CREATE INDEX IF NOT EXISTS idx_attempt_q ON attempts(bank_id, qid)');
-    store.executeSync('CREATE INDEX IF NOT EXISTS idx_attempt_ts ON attempts(ts)');
+    // 只在首次安装或升级时建表，冷启动不再重复执行 10 条 DDL
+    if (store.version < Db.DB_VERSION) {
+      store.executeSync('CREATE TABLE IF NOT EXISTS banks(' +
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, asset_dir TEXT, ' +
+        'created_at INTEGER, updated_at INTEGER)');
+      store.executeSync('CREATE TABLE IF NOT EXISTS chapters(' +
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, bank_id INTEGER, title TEXT, ord INTEGER DEFAULT 0, ' +
+        'UNIQUE(bank_id, title))');
+      store.executeSync('CREATE TABLE IF NOT EXISTS questions(' +
+        'bank_id INTEGER, qid TEXT, chapter_id INTEGER, ord INTEGER, type TEXT, stem TEXT, ' +
+        'options_json TEXT, answer_json TEXT, explanation TEXT, points REAL, PRIMARY KEY(bank_id, qid))');
+      store.executeSync('CREATE TABLE IF NOT EXISTS qstate(' +
+        'bank_id INTEGER, qid TEXT, wrong INTEGER DEFAULT 0, corrected INTEGER DEFAULT 0, ' +
+        'favorite INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0, corrects REAL DEFAULT 0, ' +
+        'last_result TEXT, updated_at INTEGER DEFAULT 0, PRIMARY KEY(bank_id, qid))');
+      store.executeSync('CREATE TABLE IF NOT EXISTS attempts(' +
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, bank_id INTEGER, qid TEXT, ts INTEGER, ' +
+        'result REAL, mode TEXT)');
+      store.executeSync('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)');
+      store.executeSync('CREATE INDEX IF NOT EXISTS idx_q_bank_ch ON questions(bank_id, chapter_id, ord)');
+      store.executeSync('CREATE INDEX IF NOT EXISTS idx_state_bank ON qstate(bank_id, wrong, favorite)');
+      store.executeSync('CREATE INDEX IF NOT EXISTS idx_attempt_q ON attempts(bank_id, qid)');
+      store.executeSync('CREATE INDEX IF NOT EXISTS idx_attempt_ts ON attempts(ts)');
+      store.version = Db.DB_VERSION;
+    }
     Db.store = store;
   }
 
@@ -489,6 +494,65 @@ export class Db {
       rs.close();
     }
     return null;
+  }
+
+  static getKvs(keys: string[]): Map<string, string> {
+    const map = new Map<string, string>();
+    if (keys.length === 0) {
+      return map;
+    }
+    let placeholders = '?';
+    for (let i = 1; i < keys.length; i++) {
+      placeholders += ',?';
+    }
+    const rs = Db.s().querySqlSync('SELECT k,v FROM kv WHERE k IN (' + placeholders + ')', keys);
+    try {
+      while (rs.goToNextRow()) {
+        map.set(rs.getString(0), rs.getString(1));
+      }
+    } finally {
+      rs.close();
+    }
+    return map;
+  }
+
+  /** 删除题库及其题目、错题、收藏、作答记录、续答进度和图片资源。 */
+  static deleteBank(bankId: number): boolean {
+    const store = Db.s();
+    const bank = Db.getBank(bankId);
+    if (bank === null) {
+      return false;
+    }
+    let assetDir = '';
+    const rs = store.querySqlSync('SELECT asset_dir FROM banks WHERE id=?', [bankId]);
+    try {
+      if (rs.goToNextRow()) {
+        assetDir = rs.getString(0);
+      }
+    } finally {
+      rs.close();
+    }
+    store.beginTransaction();
+    try {
+      store.executeSync('DELETE FROM attempts WHERE bank_id=?', [bankId]);
+      store.executeSync('DELETE FROM qstate WHERE bank_id=?', [bankId]);
+      store.executeSync('DELETE FROM questions WHERE bank_id=?', [bankId]);
+      store.executeSync('DELETE FROM chapters WHERE bank_id=?', [bankId]);
+      store.executeSync('DELETE FROM kv WHERE k LIKE ?', ['resume_' + bankId + '_%']);
+      store.executeSync('DELETE FROM banks WHERE id=?', [bankId]);
+      store.commit();
+    } catch (e) {
+      try {
+        store.rollBack();
+      } catch (rollbackErr) {
+        // 忽略回滚异常
+      }
+      throw e as Error;
+    }
+    if (assetDir.length > 0) {
+      removeDirRecursive(AppEnv.filesDir + '/banks/' + assetDir);
+    }
+    return true;
   }
 
   static putKv(key: string, value: string): void {

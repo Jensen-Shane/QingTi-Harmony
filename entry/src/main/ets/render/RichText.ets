@@ -225,6 +225,7 @@ export struct BlockImageView {
   @Prop alt: string = '';
   @Prop @Watch('load') assetDir: string = '';
   @Prop @Watch('load') dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @State pixelMap: image.PixelMap | null = null;
   @State failed: boolean = false;
   @State naturalW: number = 0;
@@ -269,7 +270,7 @@ export struct BlockImageView {
       if (this.failed || this.pixelMap === null) {
         Text(this.alt.length > 0 ? ('图片无法显示：' + this.alt) : ('图片无法显示：' + this.src))
           .fontSize(13)
-          .fontColor(palette(this.dark).tertiary)
+          .fontColor(palette(this.dark, this.colorTheme).tertiary)
           .padding(12)
       } else {
         Image(this.pixelMap)
@@ -277,7 +278,7 @@ export struct BlockImageView {
           .height(this.dispH)
           .objectFit(ImageFit.Contain)
           .borderRadius(8)
-          .backgroundColor(palette(this.dark).surfaceAlt)
+          .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
       }
     }
     .width('100%')
@@ -301,6 +302,7 @@ export struct RichTable {
   @Prop @Watch('onPropsChanged') color: string = '#182431';
   @Prop @Watch('onPropsChanged') assetDir: string = '';
   @Prop @Watch('onPropsChanged') dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @State colWidths: number[] = [];
   @State tableW: number = 0;
   @State containerW: number = 0;
@@ -401,8 +403,8 @@ export struct RichTable {
                     color: this.color,
                     assetDir: this.assetDir,
                     baseBold: true,
-                    codeColor: palette(this.dark).primary,
-                    codeBg: palette(this.dark).codeBg,
+                    codeColor: palette(this.dark, this.colorTheme).primary,
+                    codeBg: palette(this.dark, this.colorTheme).codeBg,
                     textAlign: this.textAlignOf(ci)
                   })
                 }
@@ -411,13 +413,13 @@ export struct RichTable {
                 .alignItems(this.alignOf(ci))
                 .border({
                   width: { right: ci < this.header.length - 1 ? 0.8 : 0 },
-                  color: palette(this.dark).border
+                  color: palette(this.dark, this.colorTheme).border
                 })
               }, (cell: string, ci: number) => this.cellKey('h', ci, cell))
             }
             .width(this.tableW)
-            .backgroundColor(palette(this.dark).tableHeader)
-            .border({ width: { bottom: 0.8 }, color: palette(this.dark).border })
+            .backgroundColor(palette(this.dark, this.colorTheme).tableHeader)
+            .border({ width: { bottom: 0.8 }, color: palette(this.dark, this.colorTheme).border })
 
             ForEach(this.rows, (row: string[], ri: number) => {
               Flex({ direction: FlexDirection.Row, alignItems: ItemAlign.Stretch }) {
@@ -429,8 +431,8 @@ export struct RichTable {
                       color: this.color,
                       assetDir: this.assetDir,
                       baseBold: false,
-                      codeColor: palette(this.dark).primary,
-                      codeBg: palette(this.dark).codeBg,
+                      codeColor: palette(this.dark, this.colorTheme).primary,
+                      codeBg: palette(this.dark, this.colorTheme).codeBg,
                       textAlign: this.textAlignOf(ci)
                     })
                   }
@@ -439,18 +441,18 @@ export struct RichTable {
                   .alignItems(this.alignOf(ci))
                   .border({
                     width: { right: ci < row.length - 1 ? 0.8 : 0 },
-                    color: palette(this.dark).border
+                    color: palette(this.dark, this.colorTheme).border
                   })
                 }, (cell: string, ci: number) => this.cellKey('r' + ri, ci, cell))
               }
               .width(this.tableW)
-              .backgroundColor(ri % 2 === 1 ? palette(this.dark).tableStripe : palette(this.dark).surface)
-              .border({ width: { bottom: 0.8 }, color: palette(this.dark).border })
+              .backgroundColor(ri % 2 === 1 ? palette(this.dark, this.colorTheme).tableStripe : palette(this.dark, this.colorTheme).surface)
+              .border({ width: { bottom: 0.8 }, color: palette(this.dark, this.colorTheme).border })
             }, (row: string[], ri: number) => 'row_' + ri + '_' + row.join('|') + '_' + this.colWidths.length +
               '_' + this.cellFont.toFixed(1) + '_' + this.color + '_' + this.dark)
           }
           .width(this.tableW)
-          .border({ width: 0.8, color: palette(this.dark).border })
+          .border({ width: 0.8, color: palette(this.dark, this.colorTheme).border })
           .borderRadius(8)
           .clip(true)
         }
@@ -477,6 +479,7 @@ export struct RichBlocks {
   @Prop @Watch('rebuild') color: string = '#182431';
   @Prop @Watch('rebuild') assetDir: string = '';
   @Prop @Watch('rebuild') dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @State blocks: MdBlock[] = [];
 
   aboutToAppear(): void {
@@ -501,8 +504,8 @@ export struct RichBlocks {
   }
 
   private blockKey(block: MdBlock, idx: number): string {
-    return idx + '_' + block.kind + '_' + this.fontSize + '_' + this.color + '_' + this.dark + '_' + this.assetDir +
-      '_' + block.text.length + '_' + block.rows.length;
+    return idx + '_' + block.kind + '_' + this.fontSize + '_' + this.color + '_' + this.dark + '_' + this.colorTheme +
+      '_' + this.assetDir + '_' + block.text.length + '_' + block.rows.length;
   }
 
   build() {
@@ -515,8 +518,8 @@ export struct RichBlocks {
             color: this.color,
             assetDir: this.assetDir,
             baseBold: false,
-            codeColor: palette(this.dark).primary,
-            codeBg: palette(this.dark).codeBg
+            codeColor: palette(this.dark, this.colorTheme).primary,
+            codeBg: palette(this.dark, this.colorTheme).codeBg
           })
         } else if (block.kind === BlockKind.HEADING) {
           InlineRichText({
@@ -525,8 +528,8 @@ export struct RichBlocks {
             color: this.color,
             assetDir: this.assetDir,
             baseBold: true,
-            codeColor: palette(this.dark).primary,
-            codeBg: palette(this.dark).codeBg
+            codeColor: palette(this.dark, this.colorTheme).primary,
+            codeBg: palette(this.dark, this.colorTheme).codeBg
           })
         } else if (block.kind === BlockKind.MATH) {
           BlockFormula({
@@ -547,7 +550,7 @@ export struct RichBlocks {
           .scrollBar(BarState.Off)
           .width('100%')
           .padding(12)
-          .backgroundColor(palette(this.dark).codeBg)
+          .backgroundColor(palette(this.dark, this.colorTheme).codeBg)
           .borderRadius(10)
         } else if (block.kind === BlockKind.TABLE) {
           RichTable({
@@ -574,20 +577,20 @@ export struct RichBlocks {
               color: this.color,
               assetDir: this.assetDir,
               baseBold: false,
-              codeColor: palette(this.dark).primary,
-              codeBg: palette(this.dark).codeBg
+              codeColor: palette(this.dark, this.colorTheme).primary,
+              codeBg: palette(this.dark, this.colorTheme).codeBg
             })
           }
           .width('100%')
           .padding({ left: 12, right: 8, top: 6, bottom: 6 })
-          .backgroundColor(palette(this.dark).surfaceAlt)
-          .border({ width: { left: 3 }, color: palette(this.dark).border })
+          .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
+          .border({ width: { left: 3 }, color: palette(this.dark, this.colorTheme).border })
         } else if (block.kind === BlockKind.LIST_ITEM) {
           Row() {
             Text(block.marker)
               .width(24)
               .fontSize(this.fontSize)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .lineHeight(this.fontSize * 1.45)
             Column() {
               InlineRichText({
@@ -596,8 +599,8 @@ export struct RichBlocks {
                 color: this.color,
                 assetDir: this.assetDir,
                 baseBold: false,
-                codeColor: palette(this.dark).primary,
-                codeBg: palette(this.dark).codeBg
+                codeColor: palette(this.dark, this.colorTheme).primary,
+                codeBg: palette(this.dark, this.colorTheme).codeBg
               })
             }
             .layoutWeight(1)
@@ -606,7 +609,7 @@ export struct RichBlocks {
           .alignItems(VerticalAlign.Top)
         } else if (block.kind === BlockKind.DIVIDER) {
           Divider()
-            .color(palette(this.dark).divider)
+            .color(palette(this.dark, this.colorTheme).divider)
             .strokeWidth(1)
             .margin({ top: 2, bottom: 2 })
         }

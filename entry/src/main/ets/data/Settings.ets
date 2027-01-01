@@ -1,10 +1,12 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { Db } from './Db';
 import { AppEnv } from './AppEnv';
+import { COLOR_THEME_COUNT, normalizeColorTheme } from '../ui/Theme';
 
 const KEY_INSTANT = 'settings_instant_feedback';
 const KEY_AUTO_REMOVE = 'settings_auto_remove_wrong';
 const KEY_THEME = 'settings_theme_mode';
+const KEY_COLOR_THEME = 'settings_color_theme';
 const KEY_FONT = 'settings_font_level';
 
 export const FONT_FACTORS: number[] = [0.9, 1.0, 1.14, 1.28];
@@ -16,36 +18,52 @@ export class Settings {
   static autoRemoveWrong: boolean = false;
   /** 0 跟随系统，1 浅色，2 深色 */
   static themeMode: number = 0;
+  /** 配色方案 0..COLOR_THEME_COUNT-1，见 COLOR_THEME_NAMES */
+  static colorTheme: number = 0;
   /** 0 小，1 标准，2 大，3 超大 */
   static fontLevel: number = 1;
   static systemDark: boolean = false;
   static systemFontScale: number = 1;
   static appContext: common.ApplicationContext | null = null;
   static onThemeChanged: ((dark: boolean) => void) | null = null;
+  /** loadContent 完成后才允许调用 setColorMode，避免启动阶段触发配置重入 */
+  static systemReady: boolean = false;
+  /** 最近一次已应用的应用级色彩模式，null 表示沿用系统默认 */
+  private static appliedColorMode: ConfigurationConstant.ColorMode | null = null;
+  private static appliedFontScale: number = -1;
 
   static load(): void {
     Settings.instantFeedback = true;
     Settings.autoRemoveWrong = false;
     Settings.themeMode = 0;
+    Settings.colorTheme = 0;
     Settings.fontLevel = 1;
     try {
-      const a = Db.getKv(KEY_INSTANT);
-      if (a !== null) {
+      const kv = Db.getKvs([KEY_INSTANT, KEY_AUTO_REMOVE, KEY_THEME, KEY_COLOR_THEME, KEY_FONT]);
+      const a = kv.get(KEY_INSTANT);
+      if (a !== undefined) {
         Settings.instantFeedback = a !== '0';
       }
-      const b = Db.getKv(KEY_AUTO_REMOVE);
-      if (b !== null) {
+      const b = kv.get(KEY_AUTO_REMOVE);
+      if (b !== undefined) {
         Settings.autoRemoveWrong = b === '1';
       }
-      const t = Db.getKv(KEY_THEME);
-      if (t !== null) {
+      const t = kv.get(KEY_THEME);
+      if (t !== undefined) {
         const v = parseInt(t, 10);
         if (v >= 0 && v <= 2) {
           Settings.themeMode = v;
         }
       }
-      const f = Db.getKv(KEY_FONT);
-      if (f !== null) {
+      const c = kv.get(KEY_COLOR_THEME);
+      if (c !== undefined) {
+        const v = parseInt(c, 10);
+        if (v >= 0 && v < COLOR_THEME_COUNT) {
+          Settings.colorTheme = v;
+        }
+      }
+      const f = kv.get(KEY_FONT);
+      if (f !== undefined) {
         const v = parseInt(f, 10);
         if (v >= 0 && v < FONT_FACTORS.length) {
           Settings.fontLevel = v;
@@ -55,9 +73,10 @@ export class Settings {
       Settings.instantFeedback = true;
       Settings.autoRemoveWrong = false;
       Settings.themeMode = 0;
+      Settings.colorTheme = 0;
       Settings.fontLevel = 1;
     }
-    Settings.applyTheme();
+    Settings.refreshTheme();
   }
 
   static isDark(): boolean {
@@ -70,23 +89,15 @@ export class Settings {
     return Settings.systemDark;
   }
 
-  static applyTheme(): void {
+  /**
+   * 只刷新应用内配色与系统栏颜色，不调用 setColorMode。
+   * 可在启动阶段和 onConfigurationUpdate 中安全调用，不会触发配置回调循环。
+   */
+  static refreshTheme(): void {
     const dark = Settings.isDark();
     AppEnv.dark = dark;
     AppStorage.setOrCreate<boolean>('isDark', dark);
-    if (Settings.appContext !== null) {
-      try {
-        let mode: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
-        if (Settings.themeMode === 1) {
-          mode = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
-        } else if (Settings.themeMode === 2) {
-          mode = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-        }
-        Settings.appContext.setColorMode(mode);
-      } catch (e) {
-        // 忽略应用深浅色模式设置失败
-      }
-    }
+    AppStorage.setOrCreate<number>('colorTheme', Settings.colorTheme);
     if (Settings.onThemeChanged !== null) {
       try {
         Settings.onThemeChanged(dark);
@@ -94,6 +105,46 @@ export class Settings {
         // 忽略窗口外观更新失败
       }
     }
+  }
+
+  /**
+   * 把用户选择的主题同步到系统颜色模式。仅在 loadContent 之后或用户切换主题时调用。
+   * 跟随系统时若本来就没有覆盖过系统模式，则完全不调用，避免多余的配置变更。
+   */
+  static applySystemColorMode(): void {
+    if (Settings.appContext === null || !Settings.systemReady) {
+      return;
+    }
+    let target: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
+    if (Settings.themeMode === 1) {
+      target = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+    } else if (Settings.themeMode === 2) {
+      target = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    }
+    if (Settings.appliedColorMode === target) {
+      return;
+    }
+    if (Settings.themeMode === 0 && Settings.appliedColorMode === null) {
+      // 启动时默认就是跟随系统，无需调用 setColorMode(NOT_SET)
+      Settings.appliedColorMode = target;
+      return;
+    }
+    // 先记录再调用，防止同步回调重入时重复下发
+    Settings.appliedColorMode = target;
+    try {
+      Settings.appContext.setColorMode(target);
+    } catch (e) {
+      // 忽略应用深浅色模式设置失败
+    }
+  }
+
+  /** 系统深浅色变化时由 Ability 调用；只在跟随系统模式下刷新界面 */
+  static onSystemColorChanged(dark: boolean): void {
+    if (Settings.themeMode !== 0 || Settings.systemDark === dark) {
+      return;
+    }
+    Settings.systemDark = dark;
+    Settings.refreshTheme();
   }
 
   static setThemeMode(mode: number): void {
@@ -106,7 +157,19 @@ export class Settings {
     } catch (e) {
       // 忽略写入失败
     }
-    Settings.applyTheme();
+    Settings.refreshTheme();
+    Settings.applySystemColorMode();
+  }
+
+  static setColorTheme(themeId: number): void {
+    const id = normalizeColorTheme(themeId);
+    Settings.colorTheme = id;
+    try {
+      Db.putKv(KEY_COLOR_THEME, id.toString());
+    } catch (e) {
+      // 忽略写入失败
+    }
+    Settings.refreshTheme();
   }
 
   static fontFactor(): number {
@@ -121,8 +184,18 @@ export class Settings {
       return;
     }
     const base = Settings.systemFontScale > 0 ? Settings.systemFontScale : 1;
+    const desired = base * Settings.fontFactor();
+    if (Settings.appliedFontScale < 0 && Settings.fontLevel === 1 && Math.abs(base - 1) < 0.001) {
+      // 系统字号与默认值均为 1.0，无需调用 setFontSizeScale 触发额外配置变更
+      Settings.appliedFontScale = 1.0;
+      return;
+    }
+    if (Math.abs(desired - Settings.appliedFontScale) < 0.001) {
+      return;
+    }
+    Settings.appliedFontScale = desired;
     try {
-      Settings.appContext.setFontSizeScale(base * Settings.fontFactor());
+      Settings.appContext.setFontSizeScale(desired);
     } catch (e) {
       // 忽略字体缩放设置失败
     }

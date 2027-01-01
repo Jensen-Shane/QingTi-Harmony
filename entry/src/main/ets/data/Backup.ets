@@ -406,6 +406,7 @@ export async function importBackup(srcUri: string): Promise<string> {
     try {
       Settings.load();
       Settings.applyFontScale();
+      Settings.applySystemColorMode();
     } catch (e) {
       // 设置重新加载失败不影响数据恢复结果
     }

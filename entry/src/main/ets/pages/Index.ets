@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
-import { hdsMaterial, HdsTabs, HdsTabsController } from '@kit.UIDesignKit';
+import { hdsMaterial, HdsTabs, HdsTabsController, HdsAnimationMode } from '@kit.UIDesignKit';
 import { PreparedImport, cleanupPrepared, prepareImport } from '../importer/ImportService';
 import { Db, SaveResult } from '../data/Db';
 import { AppEnv } from '../data/AppEnv';
@@ -24,6 +24,7 @@ import { importBackup } from '../data/Backup';
 @Component
 struct Index {
   @StorageProp('isDark') isDark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @State screen: number = 0;
   @State homeTab: number = 0;
   @State bankId: number = 0;
@@ -44,6 +45,7 @@ struct Index {
   @State examDialog: number = 0;
   @State examPhase: number = 0;
   @State restoreUri: string = '';
+  @State navForward: boolean = true;
   private prepared: PreparedImport | null = null;
   private practiceRequest: PracticeRequest | null = null;
   private reciteRequest: ReciteRequest | null = null;
@@ -58,7 +60,9 @@ struct Index {
 
   private openBank(id: number): void {
     this.bankId = id;
+    this.navForward = true;
     this.screen = 1;
+    this.hideTabsBar();
   }
 
   private openPreview(chapterId: number): void {
@@ -73,6 +77,7 @@ struct Index {
       this.activeAssetDir = '';
     }
     this.previewChapterId = chapterId;
+    this.navForward = true;
     this.screen = 2;
   }
 
@@ -80,11 +85,13 @@ struct Index {
     this.practiceRequest = req;
     this.practiceSheet = -1;
     this.practiceEditing = false;
+    this.navForward = true;
     this.screen = 3;
   }
 
   private openRecite(req: ReciteRequest): void {
     this.reciteRequest = req;
+    this.navForward = true;
     this.screen = 4;
   }
 
@@ -93,10 +100,12 @@ struct Index {
     this.examSheet = false;
     this.examDialog = 0;
     this.examPhase = 0;
+    this.navForward = true;
     this.screen = 5;
   }
 
   private backToBank(): void {
+    this.navForward = false;
     this.screen = 1;
     this.practiceSheet = -1;
     this.practiceEditing = false;
@@ -107,14 +116,48 @@ struct Index {
   }
 
   private backToHome(): void {
-    this.homeTab = 0;
-    this.screen = 0;
+    this.selectTab(0);
     this.tick++;
+    this.showTabsBar();
+    this.navForward = false;
+    this.screen = 0;
   }
 
   private openSettingsTab(): void {
-    this.homeTab = 2;
+    this.selectTab(2);
+    this.showTabsBar();
+    this.navForward = false;
     this.screen = 0;
+  }
+
+  private selectTab(idx: number): void {
+    this.homeTab = idx;
+    try {
+      this.tabsController.changeIndex(idx);
+    } catch (e) {
+      // 忽略切换失败
+    }
+  }
+
+  private hideTabsBar(): void {
+    try {
+      this.tabsController.applyHideAnimation(HdsAnimationMode.CLICK_ANIMATION);
+    } catch (e) {
+      // 忽略悬浮栏动画失败
+    }
+  }
+
+  private showTabsBar(): void {
+    try {
+      this.tabsController.applyShowAnimation(HdsAnimationMode.CLICK_ANIMATION);
+    } catch (e) {
+      // 忽略悬浮栏动画失败
+    }
+  }
+
+  private onBankDeleted(name: string): void {
+    this.backToHome();
+    this.notice('已删除题库', '已删除「' + name + '」的全部题目、图片、错题、收藏与作答记录');
   }
 
   private switchTab(idx: number): void {
@@ -306,6 +349,7 @@ struct Index {
       return true;
     }
     if (this.screen === 2) {
+      this.navForward = false;
       this.screen = 1;
       return true;
     }
@@ -314,12 +358,7 @@ struct Index {
       return true;
     }
     if (this.screen === 0 && this.homeTab !== 0) {
-      this.homeTab = 0;
-      try {
-        this.tabsController.changeIndex(0);
-      } catch (e) {
-        // 忽略切换失败
-      }
+      this.selectTab(0);
       return true;
     }
     return false;
@@ -327,166 +366,233 @@ struct Index {
 
   @Builder
   tabsRoot() {
-    ForEach([this.isDark], (d: boolean) => {
-      HdsTabs({ controller: this.tabsController, index: this.homeTab }) {
-        TabContent() {
-          HomeView({
-            tick: this.tick,
-            dark: this.isDark,
-            onOpenBank: (id: number) => {
-              this.openBank(id);
-            },
-            onImport: () => {
-              this.openImportPicker();
-            }
-          })
-        }
-        .tabBar(new BottomTabBarStyle({
-          normal: new SymbolGlyphModifier($r('sys.symbol.house')).fontColor([palette(d).secondary]),
-          selected: new SymbolGlyphModifier($r('sys.symbol.house_fill')).fontColor([palette(d).primary])
-        }, '首页').labelStyle({
-          selectedColor: palette(d).primary,
-          unselectedColor: palette(d).secondary,
-          font: { size: 11, weight: FontWeight.Medium }
-        }))
-
-        TabContent() {
-          StatsView({
-            tick: this.tick,
-            dark: this.isDark
-          })
-        }
-        .tabBar(new BottomTabBarStyle({
-          normal: new SymbolGlyphModifier($r('sys.symbol.ranking')).fontColor([palette(d).secondary]),
-          selected: new SymbolGlyphModifier($r('sys.symbol.ranking_fill')).fontColor([palette(d).primary])
-        }, '统计').labelStyle({
-          selectedColor: palette(d).primary,
-          unselectedColor: palette(d).secondary,
-          font: { size: 11, weight: FontWeight.Medium }
-        }))
-
-        TabContent() {
-          SettingsView({
-            dark: this.isDark,
-            tick: this.tick,
-            onNotice: (title: string, msg: string) => {
-              this.notice(title, msg);
-            },
-            onBusy: (b: boolean, text: string) => {
-              this.busy = b;
-              this.busyText = text;
-            },
-            onChanged: () => {
-              this.tick++;
-            },
-            onRestorePicked: (uri: string) => {
-              this.restoreUri = uri;
-            }
-          })
-        }
-        .tabBar(new BottomTabBarStyle({
-          normal: new SymbolGlyphModifier($r('sys.symbol.gearshape')).fontColor([palette(d).secondary]),
-          selected: new SymbolGlyphModifier($r('sys.symbol.gearshape_fill')).fontColor([palette(d).primary])
-        }, '设置').labelStyle({
-          selectedColor: palette(d).primary,
-          unselectedColor: palette(d).secondary,
-          font: { size: 11, weight: FontWeight.Medium }
-        }))
+    HdsTabs({ controller: this.tabsController, index: this.homeTab }) {
+      TabContent() {
+        HomeView({
+          tick: this.tick,
+          dark: this.isDark,
+          onOpenBank: (id: number) => {
+            this.openBank(id);
+          },
+          onImport: () => {
+            this.openImportPicker();
+          }
+        })
       }
-      .width('100%')
-      .height('100%')
-      .barOverlap(true)
-      .barPosition(BarPosition.End)
-      .barFloatingStyle({
-        barBottomMargin: 20,
-        systemMaterialEffect: {
-          materialType: hdsMaterial.MaterialType.ADAPTIVE,
-          materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
-        }
-      })
-      .backgroundColor(palette(d).bg)
-      .onChange((idx: number) => {
-        this.switchTab(idx);
-      })
-    }, (d: boolean) => 'tabs_' + (d ? 'dark' : 'light'))
+      .tabBar(new BottomTabBarStyle({
+        normal: new SymbolGlyphModifier($r('sys.symbol.house')).fontColor([palette(this.isDark, this.colorTheme).secondary]),
+        selected: new SymbolGlyphModifier($r('sys.symbol.house_fill')).fontColor([palette(this.isDark, this.colorTheme).primary])
+      }, '首页').labelStyle({
+        selectedColor: palette(this.isDark, this.colorTheme).primary,
+        unselectedColor: palette(this.isDark, this.colorTheme).secondary,
+        font: { size: 11, weight: FontWeight.Medium }
+      }))
+
+      TabContent() {
+        StatsView({
+          tick: this.tick,
+          dark: this.isDark
+        })
+      }
+      .tabBar(new BottomTabBarStyle({
+        normal: new SymbolGlyphModifier($r('sys.symbol.ranking')).fontColor([palette(this.isDark, this.colorTheme).secondary]),
+        selected: new SymbolGlyphModifier($r('sys.symbol.ranking_fill')).fontColor([palette(this.isDark, this.colorTheme).primary])
+      }, '统计').labelStyle({
+        selectedColor: palette(this.isDark, this.colorTheme).primary,
+        unselectedColor: palette(this.isDark, this.colorTheme).secondary,
+        font: { size: 11, weight: FontWeight.Medium }
+      }))
+
+      TabContent() {
+        SettingsView({
+          dark: this.isDark,
+          tick: this.tick,
+          onNotice: (title: string, msg: string) => {
+            this.notice(title, msg);
+          },
+          onBusy: (b: boolean, text: string) => {
+            this.busy = b;
+            this.busyText = text;
+          },
+          onChanged: () => {
+            this.tick++;
+          },
+          onRestorePicked: (uri: string) => {
+            this.restoreUri = uri;
+          }
+        })
+      }
+      .tabBar(new BottomTabBarStyle({
+        normal: new SymbolGlyphModifier($r('sys.symbol.gearshape')).fontColor([palette(this.isDark, this.colorTheme).secondary]),
+        selected: new SymbolGlyphModifier($r('sys.symbol.gearshape_fill')).fontColor([palette(this.isDark, this.colorTheme).primary])
+      }, '设置').labelStyle({
+        selectedColor: palette(this.isDark, this.colorTheme).primary,
+        unselectedColor: palette(this.isDark, this.colorTheme).secondary,
+        font: { size: 11, weight: FontWeight.Medium }
+      }))
+    }
+    .width('100%')
+    .height('100%')
+    .barOverlap(true)
+    .barPosition(BarPosition.End)
+    .barFloatingStyle({
+      barBottomMargin: '20vp',
+      systemMaterialEffect: {
+        materialType: hdsMaterial.MaterialType.ADAPTIVE,
+        materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
+      }
+    })
+    .animationDuration(240)
+    .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+    .onChange((idx: number) => {
+      this.switchTab(idx);
+    })
   }
 
   @Builder
   screenRoot() {
-    Column() {
-      if (this.screen === 0) {
+    Stack() {
+      Column() {
         this.tabsRoot()
-      } else if (this.screen === 1) {
-        BankView({
-          bankId: this.bankId,
-          tick: this.tick,
-          dark: this.isDark,
-          onBack: () => {
-            this.backToHome();
-          },
-          onPreview: (chapterId: number) => {
-            this.openPreview(chapterId);
-          },
-          onStartPractice: (req: PracticeRequest) => {
-            this.openPractice(req);
-          },
-          onStartRecite: (req: ReciteRequest) => {
-            this.openRecite(req);
-          },
-          onStartExam: (req: ExamRequest) => {
-            this.openExam(req);
-          },
-          onOpenSettings: () => {
-            this.openSettingsTab();
-          },
-          onNotice: (title: string, msg: string) => {
-            this.notice(title, msg);
-          }
-        })
-      } else if (this.screen === 2) {
-        QuestionPreviewView({
-          bankId: this.bankId,
-          chapterId: this.previewChapterId,
-          dark: this.isDark,
-          bankName: this.activeBankName,
-          assetDir: this.activeAssetDir,
-          onBack: () => {
-            this.screen = 1;
-          }
-        })
-      } else if (this.screen === 3) {
-        PracticeView({
-          request: this.practiceRequest,
-          dark: this.isDark,
-          sheetTab: $practiceSheet,
-          editing: $practiceEditing,
-          onBack: () => {
-            this.backToBank();
-          }
-        })
-      } else if (this.screen === 4) {
-        ReciteView({
-          request: this.reciteRequest,
-          dark: this.isDark,
-          onBack: () => {
-            this.backToBank();
-          }
-        })
-      } else {
-        ExamView({
-          request: this.examRequest,
-          dark: this.isDark,
-          sheetOpen: $examSheet,
-          dialog: $examDialog,
-          phase: $examPhase,
-          onBack: () => {
-            this.backToBank();
-          },
-          onDataChanged: () => {
-            this.tick++;
-          }
-        })
       }
+      .width('100%')
+      .height('100%')
+
+      Stack() {
+        if (this.screen === 1) {
+          Column() {
+            BankView({
+              bankId: this.bankId,
+              tick: this.tick,
+              dark: this.isDark,
+              onBack: () => {
+                this.backToHome();
+              },
+              onPreview: (chapterId: number) => {
+                this.openPreview(chapterId);
+              },
+              onStartPractice: (req: PracticeRequest) => {
+                this.openPractice(req);
+              },
+              onStartRecite: (req: ReciteRequest) => {
+                this.openRecite(req);
+              },
+              onStartExam: (req: ExamRequest) => {
+                this.openExam(req);
+              },
+              onOpenSettings: () => {
+                this.openSettingsTab();
+              },
+              onNotice: (title: string, msg: string) => {
+                this.notice(title, msg);
+              },
+              onDeleted: (name: string) => {
+                this.onBankDeleted(name);
+              }
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
+              .combine(TransitionEffect.OPACITY)
+              .animation({ duration: 240, curve: Curve.EaseOut }),
+            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
+          ))
+        } else if (this.screen === 2) {
+          Column() {
+            QuestionPreviewView({
+              bankId: this.bankId,
+              chapterId: this.previewChapterId,
+              dark: this.isDark,
+              bankName: this.activeBankName,
+              assetDir: this.activeAssetDir,
+              onBack: () => {
+                this.navForward = false;
+                this.screen = 1;
+              }
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
+              .combine(TransitionEffect.OPACITY)
+              .animation({ duration: 240, curve: Curve.EaseOut }),
+            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
+          ))
+        } else if (this.screen === 3) {
+          Column() {
+            PracticeView({
+              request: this.practiceRequest,
+              dark: this.isDark,
+              sheetTab: $practiceSheet,
+              editing: $practiceEditing,
+              onBack: () => {
+                this.backToBank();
+              }
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
+              .combine(TransitionEffect.OPACITY)
+              .animation({ duration: 240, curve: Curve.EaseOut }),
+            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
+          ))
+        } else if (this.screen === 4) {
+          Column() {
+            ReciteView({
+              request: this.reciteRequest,
+              dark: this.isDark,
+              onBack: () => {
+                this.backToBank();
+              }
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
+              .combine(TransitionEffect.OPACITY)
+              .animation({ duration: 240, curve: Curve.EaseOut }),
+            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
+          ))
+        } else if (this.screen === 5) {
+          Column() {
+            ExamView({
+              request: this.examRequest,
+              dark: this.isDark,
+              sheetOpen: $examSheet,
+              dialog: $examDialog,
+              phase: $examPhase,
+              onBack: () => {
+                this.backToBank();
+              },
+              onDataChanged: () => {
+                this.tick++;
+              }
+            })
+          }
+          .width('100%')
+          .height('100%')
+          .backgroundColor(palette(this.isDark, this.colorTheme).bg)
+          .transition(TransitionEffect.asymmetric(
+            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
+              .combine(TransitionEffect.OPACITY)
+              .animation({ duration: 240, curve: Curve.EaseOut }),
+            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
+          ))
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .hitTestBehavior(this.screen === 0 ? HitTestMode.None : HitTestMode.Default)
     }
     .width('100%')
     .height('100%')
@@ -499,7 +605,7 @@ struct Index {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(palette(this.isDark).scrim)
+        .backgroundColor(palette(this.isDark, this.colorTheme).scrim)
         .onClick(() => {
           this.restoreUri = '';
         })
@@ -507,23 +613,23 @@ struct Index {
         Text('导入恢复备份')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor(palette(this.isDark).text)
+          .fontColor(palette(this.isDark, this.colorTheme).text)
           .width('100%')
         Text('恢复会先清空本机现有全部题库、图片与做题记录，再替换为备份内容。确定继续吗？')
           .fontSize(14)
           .lineHeight(21)
-          .fontColor(palette(this.isDark).secondary)
+          .fontColor(palette(this.isDark, this.colorTheme).secondary)
           .width('100%')
         Row({ space: 10 }) {
           Text('取消')
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.isDark).text)
+            .fontColor(palette(this.isDark, this.colorTheme).text)
             .textAlign(TextAlign.Center)
             .layoutWeight(1)
             .height(42)
-            .backgroundColor(palette(this.isDark).surfaceAlt)
-            .border({ width: 1, color: palette(this.isDark).border, radius: 10 })
+            .backgroundColor(palette(this.isDark, this.colorTheme).surfaceAlt)
+            .border({ width: 1, color: palette(this.isDark, this.colorTheme).border, radius: 10 })
             .borderRadius(10)
             .onClick(() => {
               this.restoreUri = '';
@@ -531,11 +637,11 @@ struct Index {
           Text('清空并恢复')
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.isDark).error)
+            .fontColor(palette(this.isDark, this.colorTheme).error)
             .textAlign(TextAlign.Center)
             .layoutWeight(1)
             .height(42)
-            .backgroundColor(palette(this.isDark).errorContainer)
+            .backgroundColor(palette(this.isDark, this.colorTheme).errorContainer)
             .borderRadius(10)
             .onClick(() => {
               this.confirmRestore();
@@ -547,7 +653,7 @@ struct Index {
       .width('86%')
       .constraintSize({ maxWidth: 420 })
       .padding(20)
-      .backgroundColor(palette(this.isDark).surface)
+      .backgroundColor(palette(this.isDark, this.colorTheme).surface)
       .borderRadius(20)
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
@@ -556,6 +662,7 @@ struct Index {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -596,27 +703,28 @@ struct Index {
           Column()
             .width('100%')
             .height('100%')
-            .backgroundColor(palette(this.isDark).scrim)
+            .backgroundColor(palette(this.isDark, this.colorTheme).scrim)
           Column({ space: 12 }) {
             LoadingProgress()
               .width(44)
               .height(44)
-              .color(palette(this.isDark).primary)
+              .color(palette(this.isDark, this.colorTheme).primary)
             Text(this.busyText)
               .fontSize(14)
-              .fontColor(palette(this.isDark).text)
+              .fontColor(palette(this.isDark, this.colorTheme).text)
           }
           .padding({ left: 26, right: 26, top: 22, bottom: 22 })
-          .backgroundColor(palette(this.isDark).surface)
+          .backgroundColor(palette(this.isDark, this.colorTheme).surface)
           .borderRadius(16)
         }
         .width('100%')
         .height('100%')
+        .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(palette(this.isDark).bg)
+    .backgroundColor(palette(this.isDark, this.colorTheme).bg)
     .alignContent(Alignment.Top)
   }
 }

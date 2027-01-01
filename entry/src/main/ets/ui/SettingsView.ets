@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import { FONT_LABELS, Settings, THEME_LABELS } from '../data/Settings';
 import { exportBackup } from '../data/Backup';
-import { Palette, palette } from './Theme';
+import { COLOR_THEME_NAMES, Palette, palette } from './Theme';
 
 class OptionItem {
   label: string = '';
@@ -27,6 +27,18 @@ const FONT_OPTIONS: OptionItem[] = [
   new OptionItem(FONT_LABELS[3], 3)
 ];
 
+const COLOR_ROW_A: OptionItem[] = [
+  new OptionItem(COLOR_THEME_NAMES[0], 0),
+  new OptionItem(COLOR_THEME_NAMES[1], 1),
+  new OptionItem(COLOR_THEME_NAMES[2], 2)
+];
+
+const COLOR_ROW_B: OptionItem[] = [
+  new OptionItem(COLOR_THEME_NAMES[3], 3),
+  new OptionItem(COLOR_THEME_NAMES[4], 4),
+  new OptionItem(COLOR_THEME_NAMES[5], 5)
+];
+
 function pad2(v: number): string {
   return v < 10 ? ('0' + v.toString()) : v.toString();
 }
@@ -40,6 +52,7 @@ function stampText(): string {
 @Component
 export struct SettingsView {
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @Prop @Watch('onTick') tick: number = 0;
   onNotice: (title: string, msg: string) => void = (title: string, msg: string) => {};
   onBusy: (busy: boolean, text: string) => void = (busy: boolean, text: string) => {};
@@ -60,7 +73,7 @@ export struct SettingsView {
   }
 
   private p(): Palette {
-    return palette(this.dark);
+    return palette(this.dark, this.colorTheme);
   }
 
   private syncFromSettings(): void {
@@ -73,6 +86,10 @@ export struct SettingsView {
   private chooseTheme(mode: number): void {
     Settings.setThemeMode(mode);
     this.themeMode = Settings.themeMode;
+  }
+
+  private chooseColorTheme(id: number): void {
+    Settings.setColorTheme(id);
   }
 
   private chooseFont(level: number): void {
@@ -149,6 +166,63 @@ export struct SettingsView {
     this.onRestorePicked(uris[0]);
   }
 
+  @Builder
+  colorSwatchRow(items: OptionItem[]) {
+    Row({ space: 8 }) {
+      ForEach(items, (o: OptionItem) => {
+        Column() {
+          Row() {
+            Column()
+              .layoutWeight(1)
+              .height('100%')
+              .backgroundColor(palette(this.dark, o.value).primary)
+            Column()
+              .layoutWeight(1)
+              .height('100%')
+              .backgroundColor(palette(this.dark, o.value).surface)
+            Column()
+              .layoutWeight(1)
+              .height('100%')
+              .backgroundColor(palette(this.dark, o.value).secondaryContainer)
+          }
+          .width(54)
+          .height(26)
+          .borderRadius(8)
+          .clip(true)
+
+          Row({ space: 3 }) {
+            Text(o.label)
+              .fontSize(12.5)
+              .fontWeight(this.colorTheme === o.value ? FontWeight.Bold : FontWeight.Medium)
+              .fontColor(palette(this.dark, o.value).onPrimaryContainer)
+            if (this.colorTheme === o.value) {
+              Text('✓')
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(palette(this.dark, o.value).primary)
+            }
+          }
+          .alignItems(VerticalAlign.Center)
+          .margin({ top: 6 })
+        }
+        .layoutWeight(1)
+        .padding({ top: 10, bottom: 9, left: 4, right: 4 })
+        .backgroundColor(palette(this.dark, o.value).primaryContainer)
+        .border({
+          width: this.colorTheme === o.value ? 2 : 1,
+          color: this.colorTheme === o.value ? palette(this.dark, o.value).primary : palette(this.dark, o.value).divider,
+          radius: 12
+        })
+        .borderRadius(12)
+        .onClick(() => {
+          this.chooseColorTheme(o.value);
+        })
+      }, (o: OptionItem) => 'swatch_' + o.value + '_' + this.colorTheme + '_' + this.dark)
+    }
+    .width('100%')
+    .margin({ top: 8 })
+  }
+
   build() {
     Column() {
       Scroll() {
@@ -190,10 +264,24 @@ export struct SettingsView {
                     .onClick(() => {
                       this.chooseTheme(o.value);
                     })
-                }, (o: OptionItem) => 'theme_' + o.value + '_' + this.themeMode + '_' + this.dark)
+                }, (o: OptionItem) => 'theme_' + o.value + '_' + this.themeMode + '_' + this.dark + '_' + this.colorTheme)
               }
               .width('100%')
               .margin({ top: 8 })
+
+              Text('配色')
+                .fontSize(13)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 16 })
+              this.colorSwatchRow(COLOR_ROW_A)
+              this.colorSwatchRow(COLOR_ROW_B)
+              Text('只改变强调色与页面色调，深浅仍由上方主题决定。')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.p().secondary)
+                .width('100%')
+                .margin({ top: 8 })
 
               Text('字号')
                 .fontSize(13)
@@ -219,7 +307,7 @@ export struct SettingsView {
                     .onClick(() => {
                       this.chooseFont(o.value);
                     })
-                }, (o: OptionItem) => 'font_' + o.value + '_' + this.fontLevel + '_' + this.dark)
+                }, (o: OptionItem) => 'font_' + o.value + '_' + this.fontLevel + '_' + this.dark + '_' + this.colorTheme)
               }
               .width('100%')
               .margin({ top: 8 })
@@ -371,7 +459,7 @@ export struct SettingsView {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().primary)
                 .width('100%')
-              Text('轻题 0.2.1')
+              Text('轻题 0.2.2')
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().text)

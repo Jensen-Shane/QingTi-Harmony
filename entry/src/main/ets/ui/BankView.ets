@@ -4,6 +4,7 @@ import { decodeResume, resumeKey } from '../data/Resume';
 import { PracticeMode, PracticeRequest, ReciteRequest } from '../data/PracticeCore';
 import { ExamRequest } from '../data/ExamCore';
 import { palette } from './Theme';
+import { clearImageCache } from '../render/ImageStore';
 
 class ChapterResumeInfo {
   chapterId: number = 0;
@@ -23,6 +24,7 @@ export struct BankView {
   @Prop @Watch('reload') bankId: number = 0;
   @Prop @Watch('reload') tick: number = 0;
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   onBack: () => void = () => {};
   onPreview: (chapterId: number) => void = (chapterId: number) => {};
   onStartPractice: (req: PracticeRequest) => void = (req: PracticeRequest) => {};
@@ -30,10 +32,12 @@ export struct BankView {
   onStartExam: (req: ExamRequest) => void = (req: ExamRequest) => {};
   onOpenSettings: () => void = () => {};
   onNotice: (title: string, msg: string) => void = (title: string, msg: string) => {};
+  onDeleted: (name: string) => void = (name: string) => {};
   @State bank: BankSummary | null = null;
   @State chapters: ChapterSummary[] = [];
   @State resumeInfos: ChapterResumeInfo[] = [];
   @State showRandom: boolean = false;
+  @State showDelete: boolean = false;
   @State examOpen: boolean = false;
   @State examScopeId: number = 0;
   @State examCountSel: number = 0;
@@ -196,19 +200,19 @@ export struct BankView {
       Text(title)
         .fontSize(15)
         .fontWeight(FontWeight.Medium)
-        .fontColor(enabled ? palette(this.dark).text : palette(this.dark).tertiary)
+        .fontColor(enabled ? palette(this.dark, this.colorTheme).text : palette(this.dark, this.colorTheme).tertiary)
         .width('100%')
       Text(sub)
         .fontSize(12)
         .lineHeight(17)
-        .fontColor(enabled ? palette(this.dark).secondary : palette(this.dark).tertiary)
+        .fontColor(enabled ? palette(this.dark, this.colorTheme).secondary : palette(this.dark, this.colorTheme).tertiary)
         .width('100%')
     }
     .width('48%')
     .padding(14)
     .margin({ bottom: 10 })
-    .backgroundColor(palette(this.dark).surface)
-    .border({ width: 1, color: palette(this.dark).divider, radius: 14 })
+    .backgroundColor(palette(this.dark, this.colorTheme).surface)
+    .border({ width: 1, color: palette(this.dark, this.colorTheme).divider, radius: 14 })
     .borderRadius(14)
     .alignItems(HorizontalAlign.Start)
     .opacity(enabled ? 1 : 0.6)
@@ -224,12 +228,12 @@ export struct BankView {
     Text(label)
       .fontSize(13)
       .fontWeight(FontWeight.Medium)
-      .fontColor(primary ? palette(this.dark).onPrimaryContainer : palette(this.dark).text)
+      .fontColor(primary ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).text)
       .padding({ left: 13, right: 13, top: 8, bottom: 8 })
-      .backgroundColor(primary ? palette(this.dark).primaryContainer : palette(this.dark).surfaceAlt)
+      .backgroundColor(primary ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
       .border({
         width: primary ? 0 : 1,
-        color: palette(this.dark).border,
+        color: palette(this.dark, this.colorTheme).border,
         radius: 18
       })
       .borderRadius(18)
@@ -243,7 +247,7 @@ export struct BankView {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(palette(this.dark).scrim)
+        .backgroundColor(palette(this.dark, this.colorTheme).scrim)
         .onClick(() => {
           this.showRandom = false;
         })
@@ -251,31 +255,31 @@ export struct BankView {
         Text('随机抽题')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor(palette(this.dark).text)
+          .fontColor(palette(this.dark, this.colorTheme).text)
           .width('100%')
         if (this.bank !== null) {
           Text('从「' + this.bank.name + '」全部 ' + this.bank.questions + ' 题中随机抽取：')
             .fontSize(13)
             .lineHeight(19)
-            .fontColor(palette(this.dark).secondary)
+            .fontColor(palette(this.dark, this.colorTheme).secondary)
             .width('100%')
           ForEach(this.randomOptions(), (n: number) => {
             Text(n === 0 ? ('全部 ' + (this.bank !== null ? this.bank.questions : 0) + ' 题') : ('随机抽 ' + n + ' 题'))
               .fontSize(14)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).text)
+              .fontColor(palette(this.dark, this.colorTheme).text)
               .textAlign(TextAlign.Center)
               .width('100%')
               .height(42)
-              .border({ width: 1, color: palette(this.dark).border, radius: 10 })
+              .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
               .borderRadius(10)
               .onClick(() => this.startRandom(n))
-          }, (n: number) => 'rnd_' + n + '_' + this.dark)
+          }, (n: number) => 'rnd_' + n + '_' + this.dark + '_' + this.colorTheme)
         }
         Text('取消')
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
-          .fontColor(palette(this.dark).primary)
+          .fontColor(palette(this.dark, this.colorTheme).primary)
           .textAlign(TextAlign.Center)
           .width('100%')
           .padding({ top: 9, bottom: 4 })
@@ -286,13 +290,14 @@ export struct BankView {
       .width('86%')
       .constraintSize({ maxWidth: 420 })
       .padding(20)
-      .backgroundColor(palette(this.dark).surface)
+      .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
       .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   // ---------- 模拟考试组卷 ----------
@@ -405,18 +410,102 @@ export struct BankView {
     Text(label)
       .fontSize(13)
       .fontWeight(FontWeight.Medium)
-      .fontColor(selected ? palette(this.dark).onPrimaryContainer : palette(this.dark).text)
+      .fontColor(selected ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).text)
       .textAlign(TextAlign.Center)
       .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(selected ? palette(this.dark).primaryContainer : palette(this.dark).surfaceAlt)
+      .backgroundColor(selected ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
       .border({
         width: 1,
-        color: selected ? palette(this.dark).primary : palette(this.dark).border,
+        color: selected ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).border,
         radius: 18
       })
       .borderRadius(18)
       .margin({ right: 8, bottom: 8 })
       .onClick(() => action())
+  }
+
+  private confirmDelete(): void {
+    const name = this.bankName();
+    try {
+      const ok = Db.deleteBank(this.bankId);
+      this.showDelete = false;
+      if (ok) {
+        clearImageCache();
+        this.onDeleted(name);
+      } else {
+        this.onNotice('删除失败', '题库不存在或已经被删除');
+      }
+    } catch (e) {
+      const err = e as Error;
+      this.showDelete = false;
+      this.onNotice('删除失败', err.message.length > 0 ? err.message : '无法删除题库');
+    }
+  }
+
+  @Builder
+  deleteDialog() {
+    Stack() {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(palette(this.dark, this.colorTheme).scrim)
+        .onClick(() => {
+          this.showDelete = false;
+        })
+      Column({ space: 12 }) {
+        Text('删除题库')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(palette(this.dark, this.colorTheme).text)
+          .width('100%')
+        Text('将删除「' + this.bankName() + '」的全部题目、图片、错题、收藏、作答记录与续答进度，删除后无法恢复。')
+          .fontSize(14)
+          .lineHeight(21)
+          .fontColor(palette(this.dark, this.colorTheme).secondary)
+          .width('100%')
+        Row({ space: 10 }) {
+          Text('取消')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(palette(this.dark, this.colorTheme).text)
+            .textAlign(TextAlign.Center)
+            .layoutWeight(1)
+            .height(42)
+            .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
+            .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
+            .borderRadius(10)
+            .onClick(() => {
+              this.showDelete = false;
+            })
+          Text('确认删除')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(palette(this.dark, this.colorTheme).error)
+            .textAlign(TextAlign.Center)
+            .layoutWeight(1)
+            .height(42)
+            .backgroundColor(palette(this.dark, this.colorTheme).errorContainer)
+            .borderRadius(10)
+            .onClick(() => {
+              this.confirmDelete();
+            })
+        }
+        .width('100%')
+        .margin({ top: 4 })
+      }
+      .width('86%')
+      .constraintSize({ maxWidth: 420 })
+      .padding(20)
+      .backgroundColor(palette(this.dark, this.colorTheme).surface)
+      .borderRadius(20)
+      .alignItems(HorizontalAlign.Start)
+      .onClick(() => {
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -425,7 +514,7 @@ export struct BankView {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(palette(this.dark).scrim)
+        .backgroundColor(palette(this.dark, this.colorTheme).scrim)
         .onClick(() => {
           this.examOpen = false;
         })
@@ -433,11 +522,11 @@ export struct BankView {
         Text('模拟考试')
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
-          .fontColor(palette(this.dark).text)
+          .fontColor(palette(this.dark, this.colorTheme).text)
           .width('100%')
         Text('题库：' + this.bankName())
           .fontSize(12)
-          .fontColor(palette(this.dark).secondary)
+          .fontColor(palette(this.dark, this.colorTheme).secondary)
           .width('100%')
           .margin({ top: 3 })
 
@@ -446,7 +535,7 @@ export struct BankView {
             Text('考试范围')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .width('100%')
               .margin({ top: 14 })
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -455,7 +544,7 @@ export struct BankView {
                   this.examScopeId = c.id;
                   this.examCountSel = 0;
                 })
-              }, (c: ExamScopeChoice) => 'scope_' + c.id + '_' + c.count + '_' + this.examScopeId + '_' + this.dark)
+              }, (c: ExamScopeChoice) => 'scope_' + c.id + '_' + c.count + '_' + this.examScopeId + '_' + this.dark + '_' + this.colorTheme)
             }
             .width('100%')
             .margin({ top: 8 })
@@ -463,7 +552,7 @@ export struct BankView {
             Text('题量')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .width('100%')
               .margin({ top: 6 })
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -472,7 +561,7 @@ export struct BankView {
                   this.examCountSel === n, () => {
                     this.examCountSel = n;
                   })
-              }, (n: number) => 'cnt_' + n + '_' + this.examCountSel + '_' + this.examScopeTotal() + '_' + this.dark)
+              }, (n: number) => 'cnt_' + n + '_' + this.examCountSel + '_' + this.examScopeTotal() + '_' + this.dark + '_' + this.colorTheme)
             }
             .width('100%')
             .margin({ top: 8 })
@@ -482,19 +571,19 @@ export struct BankView {
                 Text('题目乱序')
                   .fontSize(14)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(palette(this.dark).text)
+                  .fontColor(palette(this.dark, this.colorTheme).text)
                   .width('100%')
                 Text('打乱题目顺序后再按题量抽题；关闭则按题库原顺序抽取')
                   .fontSize(12)
                   .lineHeight(17)
-                  .fontColor(palette(this.dark).secondary)
+                  .fontColor(palette(this.dark, this.colorTheme).secondary)
                   .width('100%')
                   .margin({ top: 2 })
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Start)
               Toggle({ type: ToggleType.Switch, isOn: this.examShuffle })
-                .selectedColor(palette(this.dark).primary)
+                .selectedColor(palette(this.dark, this.colorTheme).primary)
                 .margin({ left: 10 })
                 .onChange((isOn: boolean) => {
                   this.examShuffle = isOn;
@@ -507,7 +596,7 @@ export struct BankView {
             Text('限时')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .width('100%')
               .margin({ top: 12 })
             Flex({ wrap: FlexWrap.Wrap }) {
@@ -515,7 +604,7 @@ export struct BankView {
                 this.examChip(m === 0 ? '不限时' : (m + ' 分钟'), this.examDuration === m, () => {
                   this.examDuration = m;
                 })
-              }, (m: number) => 'dur_' + m + '_' + this.examDuration + '_' + this.dark)
+              }, (m: number) => 'dur_' + m + '_' + this.examDuration + '_' + this.dark + '_' + this.colorTheme)
             }
             .width('100%')
             .margin({ top: 8 })
@@ -523,11 +612,11 @@ export struct BankView {
             Text(this.examSummary())
               .fontSize(12)
               .lineHeight(18)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .width('100%')
               .padding(12)
               .margin({ top: 4 })
-              .backgroundColor(palette(this.dark).surfaceAlt)
+              .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
               .borderRadius(10)
           }
           .width('100%')
@@ -542,12 +631,12 @@ export struct BankView {
           Text('取消')
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.dark).text)
+            .fontColor(palette(this.dark, this.colorTheme).text)
             .textAlign(TextAlign.Center)
             .layoutWeight(1)
             .height(42)
-            .backgroundColor(palette(this.dark).surfaceAlt)
-            .border({ width: 1, color: palette(this.dark).border, radius: 10 })
+            .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
+            .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
             .borderRadius(10)
             .onClick(() => {
               this.examOpen = false;
@@ -555,11 +644,11 @@ export struct BankView {
           Text('开始考试')
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.dark).onPrimary)
+            .fontColor(palette(this.dark, this.colorTheme).onPrimary)
             .textAlign(TextAlign.Center)
             .layoutWeight(1)
             .height(42)
-            .backgroundColor(palette(this.dark).primary)
+            .backgroundColor(palette(this.dark, this.colorTheme).primary)
             .borderRadius(10)
             .onClick(() => {
               this.startExam();
@@ -571,7 +660,7 @@ export struct BankView {
       .width('90%')
       .constraintSize({ maxWidth: 520 })
       .padding(20)
-      .backgroundColor(palette(this.dark).surface)
+      .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
@@ -580,6 +669,7 @@ export struct BankView {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -589,21 +679,32 @@ export struct BankView {
           Row() {
             Text('‹')
               .fontSize(26)
-              .fontColor(palette(this.dark).primary)
+              .fontColor(palette(this.dark, this.colorTheme).primary)
               .margin({ right: 2 })
             Text('题库')
               .fontSize(16)
-              .fontColor(palette(this.dark).primary)
+              .fontColor(palette(this.dark, this.colorTheme).primary)
           }
           .padding({ left: 10, right: 12, top: 8, bottom: 8 })
           .onClick(() => this.onBack())
 
           Blank()
-          Text('设置')
-            .fontSize(14)
-            .fontColor(palette(this.dark).primary)
-            .padding({ left: 10, right: 12, top: 8, bottom: 8 })
-            .onClick(() => this.onOpenSettings())
+          Row({ space: 2 }) {
+            if (this.bank !== null) {
+              Text('删除')
+                .fontSize(14)
+                .fontColor(palette(this.dark, this.colorTheme).error)
+                .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+                .onClick(() => {
+                  this.showDelete = true;
+                })
+            }
+            Text('设置')
+              .fontSize(14)
+              .fontColor(palette(this.dark, this.colorTheme).primary)
+              .padding({ left: 8, right: 12, top: 8, bottom: 8 })
+              .onClick(() => this.onOpenSettings())
+          }
         }
         .width('100%')
         .padding({ left: 6, right: 4, top: 4, bottom: 2 })
@@ -614,23 +715,23 @@ export struct BankView {
               Text(this.bankName())
                 .fontSize(22)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(palette(this.dark).text)
+                .fontColor(palette(this.dark, this.colorTheme).text)
                 .width('100%')
               Text(this.bankSubtitle())
                 .fontSize(13)
-                .fontColor(palette(this.dark).secondary)
+                .fontColor(palette(this.dark, this.colorTheme).secondary)
                 .width('100%')
                 .margin({ top: 4 })
               if (this.hasProgress()) {
                 Row({ space: 10 }) {
                   Progress({ value: this.bankAccPercent(), total: 100, type: ProgressType.Linear })
-                    .color(palette(this.dark).primary)
-                    .backgroundColor(palette(this.dark).chipBg)
+                    .color(palette(this.dark, this.colorTheme).primary)
+                    .backgroundColor(palette(this.dark, this.colorTheme).chipBg)
                     .height(6)
                     .layoutWeight(1)
                   Text('正确率 ' + this.bankAccText())
                     .fontSize(12)
-                    .fontColor(palette(this.dark).primary)
+                    .fontColor(palette(this.dark, this.colorTheme).primary)
                 }
                 .width('100%')
                 .margin({ top: 8 })
@@ -638,32 +739,32 @@ export struct BankView {
                 Text('先浏览题目熟悉内容，或从下方进入练习、错题本与背题模式。')
                   .fontSize(12)
                   .lineHeight(18)
-                  .fontColor(palette(this.dark).tertiary)
+                  .fontColor(palette(this.dark, this.colorTheme).tertiary)
                   .width('100%')
                   .margin({ top: 6 })
               }
             }
             .width('100%')
             .padding(16)
-            .backgroundColor(palette(this.dark).surface)
+            .backgroundColor(palette(this.dark, this.colorTheme).surface)
             .borderRadius(16)
             .alignItems(HorizontalAlign.Start)
 
             Text('浏览全部题目')
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).onPrimaryContainer)
+              .fontColor(palette(this.dark, this.colorTheme).onPrimaryContainer)
               .textAlign(TextAlign.Center)
               .width('100%')
               .height(46)
-              .backgroundColor(palette(this.dark).primaryContainer)
+              .backgroundColor(palette(this.dark, this.colorTheme).primaryContainer)
               .borderRadius(12)
               .onClick(() => this.onPreview(0))
 
             Text('练习模式')
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
-              .fontColor(palette(this.dark).text)
+              .fontColor(palette(this.dark, this.colorTheme).text)
               .width('100%')
               .padding({ left: 4, top: 4 })
 
@@ -685,11 +786,11 @@ export struct BankView {
               Text('章节')
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(palette(this.dark).text)
+                .fontColor(palette(this.dark, this.colorTheme).text)
               Blank()
               Text(this.chapters.length + ' 章')
                 .fontSize(12)
-                .fontColor(palette(this.dark).tertiary)
+                .fontColor(palette(this.dark, this.colorTheme).tertiary)
             }
             .width('100%')
             .padding({ left: 4, right: 4, top: 2 })
@@ -697,10 +798,10 @@ export struct BankView {
             if (this.chapters.length === 0) {
               Text('这个题库没有题目。')
                 .fontSize(13)
-                .fontColor(palette(this.dark).tertiary)
+                .fontColor(palette(this.dark, this.colorTheme).tertiary)
                 .width('100%')
                 .padding(16)
-                .backgroundColor(palette(this.dark).surface)
+                .backgroundColor(palette(this.dark, this.colorTheme).surface)
                 .borderRadius(14)
             } else {
               ForEach(this.chapters, (ch: ChapterSummary, idx: number) => {
@@ -710,11 +811,11 @@ export struct BankView {
                       Text(ch.title)
                         .fontSize(15)
                         .fontWeight(FontWeight.Medium)
-                        .fontColor(palette(this.dark).text)
+                        .fontColor(palette(this.dark, this.colorTheme).text)
                         .width('100%')
                       Text(this.chapterDesc(ch))
                         .fontSize(12)
-                        .fontColor(palette(this.dark).secondary)
+                        .fontColor(palette(this.dark, this.colorTheme).secondary)
                         .width('100%')
                     }
                     .layoutWeight(1)
@@ -723,7 +824,7 @@ export struct BankView {
                     if (ch.questions > 0) {
                       Text('查看题目')
                         .fontSize(12)
-                        .fontColor(palette(this.dark).primary)
+                        .fontColor(palette(this.dark, this.colorTheme).primary)
                         .padding({ left: 8, right: 2, top: 4, bottom: 4 })
                         .onClick(() => this.onPreview(ch.id))
                     }
@@ -734,7 +835,7 @@ export struct BankView {
                   if (ch.questions === 0) {
                     Text('本章暂无题目')
                       .fontSize(12)
-                      .fontColor(palette(this.dark).tertiary)
+                      .fontColor(palette(this.dark, this.colorTheme).tertiary)
                       .width('100%')
                   } else {
                     Flex({ wrap: FlexWrap.Wrap }) {
@@ -769,7 +870,7 @@ export struct BankView {
                 }
                 .width('100%')
                 .padding(14)
-                .backgroundColor(palette(this.dark).surface)
+                .backgroundColor(palette(this.dark, this.colorTheme).surface)
                 .borderRadius(14)
                 .alignItems(HorizontalAlign.Start)
               }, (ch: ChapterSummary, idx: number) => this.chapterKey(ch))
@@ -792,8 +893,12 @@ export struct BankView {
       if (this.examOpen) {
         this.examDialog()
       }
+      if (this.showDelete) {
+        this.deleteDialog()
+      }
     }
     .width('100%')
     .height('100%')
+    .backgroundColor(palette(this.dark, this.colorTheme).bg)
   }
 }

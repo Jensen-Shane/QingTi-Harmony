@@ -41,6 +41,7 @@ function pctOne(acc: number | null): string {
 export struct StatsView {
   @Prop @Watch('reload') tick: number = 0;
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @State summary: SummaryItem[] = [];
   @State days: DayBar[] = [];
   @State todayKey: string = '';
@@ -54,7 +55,7 @@ export struct StatsView {
   }
 
   private p(): Palette {
-    return palette(this.dark);
+    return palette(this.dark, this.colorTheme);
   }
 
   reload(): void {

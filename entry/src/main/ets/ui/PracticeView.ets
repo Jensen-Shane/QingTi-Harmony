@@ -14,6 +14,7 @@ import { Palette, palette, typeColors } from './Theme';
 @Component
 export struct PracticeView {
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @Link sheetTab: number;
   @Link editing: boolean;
   request: PracticeRequest | null = null;
@@ -55,7 +56,7 @@ export struct PracticeView {
   }
 
   private p(): Palette {
-    return palette(this.dark);
+    return palette(this.dark, this.colorTheme);
   }
 
   private currentQuestion(): Question | null {
@@ -1855,6 +1856,7 @@ export struct PracticeView {
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
+    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
   build() {

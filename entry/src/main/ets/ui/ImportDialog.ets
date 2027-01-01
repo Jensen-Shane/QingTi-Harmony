@@ -8,6 +8,7 @@ export struct ImportDialog {
   prepared: PreparedImport | null = null;
   @Prop existingBank: boolean = false;
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   onCancel: () => void = () => {};
   onConfirm: (rebuild: boolean) => void = (rebuild: boolean) => {};
   @State rebuild: boolean = false;
@@ -101,12 +102,12 @@ export struct ImportDialog {
     Row() {
       Text('•')
         .fontSize(14)
-        .fontColor(isError ? palette(this.dark).error : palette(this.dark).warning)
+        .fontColor(isError ? palette(this.dark, this.colorTheme).error : palette(this.dark, this.colorTheme).warning)
         .width(14)
       Text(issue.text())
         .fontSize(13)
         .lineHeight(19)
-        .fontColor(isError ? palette(this.dark).error : palette(this.dark).warning)
+        .fontColor(isError ? palette(this.dark, this.colorTheme).error : palette(this.dark, this.colorTheme).warning)
         .layoutWeight(1)
     }
     .width('100%')
@@ -118,7 +119,7 @@ export struct ImportDialog {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(palette(this.dark).scrim)
+        .backgroundColor(palette(this.dark, this.colorTheme).scrim)
         .onClick(() => this.onCancel())
 
       Scroll() {
@@ -127,11 +128,11 @@ export struct ImportDialog {
             Text(this.titleText())
               .fontSize(19)
               .fontWeight(FontWeight.Bold)
-              .fontColor(palette(this.dark).text)
+              .fontColor(palette(this.dark, this.colorTheme).text)
             Blank()
             Text(this.displayName())
               .fontSize(12)
-              .fontColor(palette(this.dark).tertiary)
+              .fontColor(palette(this.dark, this.colorTheme).tertiary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .constraintSize({ maxWidth: '45%' })
@@ -143,34 +144,34 @@ export struct ImportDialog {
               Text(this.fatalText())
                 .fontSize(14)
                 .lineHeight(21)
-                .fontColor(palette(this.dark).error)
+                .fontColor(palette(this.dark, this.colorTheme).error)
                 .width('100%')
             }
             .width('100%')
             .padding(14)
-            .backgroundColor(palette(this.dark).surfaceAlt)
+            .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
             .borderRadius(12)
-            .border({ width: 1, color: palette(this.dark).error })
+            .border({ width: 1, color: palette(this.dark, this.colorTheme).error })
           } else if (this.parsed() === null) {
             Text('无法读取题库内容，请检查文件是否完整。')
               .fontSize(14)
-              .fontColor(palette(this.dark).error)
+              .fontColor(palette(this.dark, this.colorTheme).error)
               .width('100%')
           } else {
             Column({ space: 5 }) {
               Text(this.bankName())
                 .fontSize(17)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(palette(this.dark).text)
+                .fontColor(palette(this.dark, this.colorTheme).text)
                 .width('100%')
               Text(this.summary())
                 .fontSize(13)
-                .fontColor(palette(this.dark).secondary)
+                .fontColor(palette(this.dark, this.colorTheme).secondary)
                 .width('100%')
             }
             .width('100%')
             .padding(14)
-            .backgroundColor(palette(this.dark).surfaceAlt)
+            .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
             .borderRadius(12)
             .alignItems(HorizontalAlign.Start)
 
@@ -179,7 +180,7 @@ export struct ImportDialog {
                 Text('发现 ' + this.errors().length + ' 个错误，修正后才能导入')
                   .fontSize(13)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(palette(this.dark).error)
+                  .fontColor(palette(this.dark, this.colorTheme).error)
                   .width('100%')
                 Scroll() {
                   Column({ space: 6 }) {
@@ -195,9 +196,9 @@ export struct ImportDialog {
               }
               .width('100%')
               .padding(12)
-              .backgroundColor(palette(this.dark).surfaceAlt)
+              .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
               .borderRadius(12)
-              .border({ width: 1, color: palette(this.dark).error })
+              .border({ width: 1, color: palette(this.dark, this.colorTheme).error })
               .alignItems(HorizontalAlign.Start)
             }
 
@@ -206,7 +207,7 @@ export struct ImportDialog {
                 Text('有 ' + this.warnings().length + ' 条提醒（不影响导入）')
                   .fontSize(13)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(palette(this.dark).warning)
+                  .fontColor(palette(this.dark, this.colorTheme).warning)
                   .width('100%')
                 Scroll() {
                   Column({ space: 6 }) {
@@ -222,7 +223,7 @@ export struct ImportDialog {
               }
               .width('100%')
               .padding(12)
-              .backgroundColor(palette(this.dark).surfaceAlt)
+              .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
               .borderRadius(12)
               .alignItems(HorizontalAlign.Start)
             }
@@ -231,7 +232,7 @@ export struct ImportDialog {
               Column({ space: 8 }) {
                 Text('已存在同名题库，选择导入方式')
                   .fontSize(13)
-                  .fontColor(palette(this.dark).secondary)
+                  .fontColor(palette(this.dark, this.colorTheme).secondary)
                   .width('100%')
                 Row({ space: 10 }) {
                   Column({ space: 4 }) {
@@ -239,26 +240,26 @@ export struct ImportDialog {
                       Text('增量更新')
                         .fontSize(14)
                         .fontWeight(FontWeight.Medium)
-                        .fontColor(!this.rebuild ? palette(this.dark).onPrimaryContainer : palette(this.dark).text)
+                        .fontColor(!this.rebuild ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).text)
                       Blank()
                       if (!this.rebuild) {
                         Text('✓')
                           .fontSize(14)
-                          .fontColor(palette(this.dark).primary)
+                          .fontColor(palette(this.dark, this.colorTheme).primary)
                       }
                     }
                     .width('100%')
                     Text('按稳定 ID 更新题目，保留已有错题、收藏和作答记录；已删除的题会移除')
                       .fontSize(11)
                       .lineHeight(16)
-                      .fontColor(!this.rebuild ? palette(this.dark).onPrimaryContainer : palette(this.dark).secondary)
+                      .fontColor(!this.rebuild ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).secondary)
                       .width('100%')
                   }
                   .layoutWeight(1)
                   .padding(12)
                   .borderRadius(12)
-                  .border({ width: 1.5, color: !this.rebuild ? palette(this.dark).primary : palette(this.dark).border })
-                  .backgroundColor(!this.rebuild ? palette(this.dark).primaryContainer : palette(this.dark).surfaceAlt)
+                  .border({ width: 1.5, color: !this.rebuild ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).border })
+                  .backgroundColor(!this.rebuild ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
                   .alignItems(HorizontalAlign.Start)
                   .onClick(() => {
                     this.rebuild = false;
@@ -269,26 +270,26 @@ export struct ImportDialog {
                       Text('覆盖重建')
                         .fontSize(14)
                         .fontWeight(FontWeight.Medium)
-                        .fontColor(this.rebuild ? palette(this.dark).onPrimaryContainer : palette(this.dark).text)
+                        .fontColor(this.rebuild ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).text)
                       Blank()
                       if (this.rebuild) {
                         Text('✓')
                           .fontSize(14)
-                          .fontColor(palette(this.dark).primary)
+                          .fontColor(palette(this.dark, this.colorTheme).primary)
                       }
                     }
                     .width('100%')
                     Text('清空该题库的错题、收藏、作答记录，再重新导入全部题目')
                       .fontSize(11)
                       .lineHeight(16)
-                      .fontColor(this.rebuild ? palette(this.dark).onPrimaryContainer : palette(this.dark).secondary)
+                      .fontColor(this.rebuild ? palette(this.dark, this.colorTheme).onPrimaryContainer : palette(this.dark, this.colorTheme).secondary)
                       .width('100%')
                   }
                   .layoutWeight(1)
                   .padding(12)
                   .borderRadius(12)
-                  .border({ width: 1.5, color: this.rebuild ? palette(this.dark).primary : palette(this.dark).border })
-                  .backgroundColor(this.rebuild ? palette(this.dark).primaryContainer : palette(this.dark).surfaceAlt)
+                  .border({ width: 1.5, color: this.rebuild ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).border })
+                  .backgroundColor(this.rebuild ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
                   .alignItems(HorizontalAlign.Start)
                   .onClick(() => {
                     this.rebuild = true;
@@ -307,22 +308,22 @@ export struct ImportDialog {
               Text('取消')
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(palette(this.dark).text)
+                .fontColor(palette(this.dark, this.colorTheme).text)
                 .textAlign(TextAlign.Center)
                 .layoutWeight(1)
                 .height(44)
-                .backgroundColor(palette(this.dark).surfaceAlt)
+                .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
                 .borderRadius(12)
                 .onClick(() => this.onCancel())
             }
             Text(this.hasFatal() ? '关闭' : this.confirmText())
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.canConfirm() ? palette(this.dark).onPrimary : palette(this.dark).tertiary)
+              .fontColor(this.canConfirm() ? palette(this.dark, this.colorTheme).onPrimary : palette(this.dark, this.colorTheme).tertiary)
               .textAlign(TextAlign.Center)
               .layoutWeight(1)
               .height(44)
-              .backgroundColor(this.canConfirm() ? palette(this.dark).primary : palette(this.dark).chipBg)
+              .backgroundColor(this.canConfirm() ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).chipBg)
               .borderRadius(12)
               .onClick(() => {
                 if (this.hasFatal()) {
@@ -341,11 +342,12 @@ export struct ImportDialog {
       }
       .width('92%')
       .constraintSize({ maxWidth: 560, maxHeight: '84%' })
-      .backgroundColor(palette(this.dark).surface)
+      .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
       .scrollBar(BarState.Auto)
     }
     .width('100%')
     .height('100%')
+    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 }

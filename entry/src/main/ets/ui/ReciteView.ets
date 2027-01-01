@@ -8,6 +8,7 @@ import { Palette, palette } from './Theme';
 @Component
 export struct ReciteView {
   @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   request: ReciteRequest | null = null;
   onBack: () => void = () => {};
 
@@ -24,7 +25,7 @@ export struct ReciteView {
   }
 
   private p(): Palette {
-    return palette(this.dark);
+    return palette(this.dark, this.colorTheme);
   }
 
   private load(): void {

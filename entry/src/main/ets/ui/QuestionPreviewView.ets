@@ -41,7 +41,8 @@ class QuestionDataSource implements IDataSource {
 export struct QuestionPreviewView {
   @Prop @Watch('load') bankId: number = 0;
   @Prop @Watch('load') chapterId: number = 0;
-  @Prop @Watch('load') dark: boolean = false;
+  @Prop dark: boolean = false;
+  @StorageProp('colorTheme') colorTheme: number = 0;
   @Prop bankName: string = '';
   @Prop assetDir: string = '';
   onBack: () => void = () => {};
@@ -84,13 +85,13 @@ export struct QuestionPreviewView {
       Text(q.answerLetters.join('、'))
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
-        .fontColor(palette(this.dark).success)
+        .fontColor(palette(this.dark, this.colorTheme).success)
         .width('100%')
     } else if (q.type === QType.JUDGE) {
       Text(q.judgeAnswer === true ? '对' : '错')
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
-        .fontColor(palette(this.dark).success)
+        .fontColor(palette(this.dark, this.colorTheme).success)
         .width('100%')
     } else if (q.type === QType.FILL) {
       Column({ space: 6 }) {
@@ -98,17 +99,17 @@ export struct QuestionPreviewView {
           Row() {
             Text('第 ' + (bi + 1) + ' 空：')
               .fontSize(14)
-              .fontColor(palette(this.dark).secondary)
+              .fontColor(palette(this.dark, this.colorTheme).secondary)
               .margin({ right: 4 })
             Column() {
               InlineRichText({
                 text: alts.join(' / '),
                 fontSize: 15,
-                color: palette(this.dark).text,
+                color: palette(this.dark, this.colorTheme).text,
                 assetDir: this.assetDir,
                 baseBold: false,
-                codeColor: palette(this.dark).primary,
-                codeBg: palette(this.dark).codeBg
+                codeColor: palette(this.dark, this.colorTheme).primary,
+                codeBg: palette(this.dark, this.colorTheme).codeBg
               })
             }
             .layoutWeight(1)
@@ -123,7 +124,7 @@ export struct QuestionPreviewView {
       RichBlocks({
         source: q.referenceAnswer,
         fontSize: 15,
-        color: palette(this.dark).text,
+        color: palette(this.dark, this.colorTheme).text,
         assetDir: this.assetDir,
         dark: this.dark
       })
@@ -137,26 +138,26 @@ export struct QuestionPreviewView {
         Text((idx + 1).toString())
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
-          .fontColor(palette(this.dark).secondary)
-          .backgroundColor(palette(this.dark).chipBg)
+          .fontColor(palette(this.dark, this.colorTheme).secondary)
+          .backgroundColor(palette(this.dark, this.colorTheme).chipBg)
           .borderRadius(6)
           .padding({ left: 8, right: 8, top: 3, bottom: 3 })
         Text(qtypeLabel(q.type))
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
-          .fontColor(typeColors(q.type, this.dark).fg)
-          .backgroundColor(typeColors(q.type, this.dark).bg)
+          .fontColor(typeColors(q.type, this.dark, this.colorTheme).fg)
+          .backgroundColor(typeColors(q.type, this.dark, this.colorTheme).bg)
           .borderRadius(6)
           .padding({ left: 8, right: 8, top: 3, bottom: 3 })
         Text(q.points + ' 分')
           .fontSize(12)
-          .fontColor(palette(this.dark).tertiary)
+          .fontColor(palette(this.dark, this.colorTheme).tertiary)
           .margin({ left: 2 })
         Blank()
         if (this.chapterId === 0 && q.chapterTitle.length > 0) {
           Text(q.chapterTitle)
             .fontSize(11)
-            .fontColor(palette(this.dark).tertiary)
+            .fontColor(palette(this.dark, this.colorTheme).tertiary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .constraintSize({ maxWidth: '42%' })
@@ -168,7 +169,7 @@ export struct QuestionPreviewView {
       RichBlocks({
         source: q.stem,
         fontSize: 16,
-        color: palette(this.dark).text,
+        color: palette(this.dark, this.colorTheme).text,
         assetDir: this.assetDir,
         dark: this.dark
       })
@@ -181,16 +182,16 @@ export struct QuestionPreviewView {
                 .width(24)
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(palette(this.dark).onPrimaryContainer)
+                .fontColor(palette(this.dark, this.colorTheme).onPrimaryContainer)
               Column() {
                 InlineRichText({
                   text: q.options[oi],
                   fontSize: 15,
-                  color: palette(this.dark).text,
+                  color: palette(this.dark, this.colorTheme).text,
                   assetDir: this.assetDir,
                   baseBold: false,
-                  codeColor: palette(this.dark).primary,
-                  codeBg: palette(this.dark).codeBg
+                  codeColor: palette(this.dark, this.colorTheme).primary,
+                  codeBg: palette(this.dark, this.colorTheme).codeBg
                 })
               }
               .layoutWeight(1)
@@ -198,7 +199,7 @@ export struct QuestionPreviewView {
             .width('100%')
             .alignItems(VerticalAlign.Top)
             .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-            .backgroundColor(palette(this.dark).surfaceAlt)
+            .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
             .borderRadius(10)
           }, (letter: string, oi: number) => q.qid + '_opt_' + letter + '_' + oi + '_' + this.dark + '_' + this.assetDir)
         }
@@ -206,35 +207,35 @@ export struct QuestionPreviewView {
       }
 
       Divider()
-        .color(palette(this.dark).divider)
+        .color(palette(this.dark, this.colorTheme).divider)
         .strokeWidth(1)
 
       Column({ space: 8 }) {
         Text('答案')
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
-          .fontColor(palette(this.dark).onPrimaryContainer)
-          .backgroundColor(palette(this.dark).primaryContainer)
+          .fontColor(palette(this.dark, this.colorTheme).onPrimaryContainer)
+          .backgroundColor(palette(this.dark, this.colorTheme).primaryContainer)
           .borderRadius(6)
           .padding({ left: 8, right: 8, top: 3, bottom: 3 })
         this.answerBody(q)
 
         if (q.explanation.length > 0) {
           Divider()
-            .color(palette(this.dark).divider)
+            .color(palette(this.dark, this.colorTheme).divider)
             .strokeWidth(1)
             .margin({ top: 4 })
           Text('解析')
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.dark).secondary)
-            .backgroundColor(palette(this.dark).chipBg)
+            .fontColor(palette(this.dark, this.colorTheme).secondary)
+            .backgroundColor(palette(this.dark, this.colorTheme).chipBg)
             .borderRadius(6)
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
           RichBlocks({
             source: q.explanation,
             fontSize: 15,
-            color: palette(this.dark).text,
+            color: palette(this.dark, this.colorTheme).text,
             assetDir: this.assetDir,
             dark: this.dark
           })
@@ -245,7 +246,7 @@ export struct QuestionPreviewView {
     }
     .width('100%')
     .padding(16)
-    .backgroundColor(palette(this.dark).surface)
+    .backgroundColor(palette(this.dark, this.colorTheme).surface)
     .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
@@ -256,11 +257,11 @@ export struct QuestionPreviewView {
         Row() {
           Text('‹')
             .fontSize(26)
-            .fontColor(palette(this.dark).primary)
+            .fontColor(palette(this.dark, this.colorTheme).primary)
             .margin({ right: 2 })
           Text('返回')
             .fontSize(16)
-            .fontColor(palette(this.dark).primary)
+            .fontColor(palette(this.dark, this.colorTheme).primary)
         }
         .padding({ left: 10, right: 12, top: 8, bottom: 8 })
         .onClick(() => this.onBack())
@@ -269,12 +270,12 @@ export struct QuestionPreviewView {
           Text(this.headerTitle)
             .fontSize(17)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.dark).text)
+            .fontColor(palette(this.dark, this.colorTheme).text)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(this.countText())
             .fontSize(11)
-            .fontColor(palette(this.dark).secondary)
+            .fontColor(palette(this.dark, this.colorTheme).secondary)
             .margin({ top: 1 })
         }
         .alignItems(HorizontalAlign.Start)
@@ -289,10 +290,10 @@ export struct QuestionPreviewView {
           Text('没有可显示的题目')
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
-            .fontColor(palette(this.dark).text)
+            .fontColor(palette(this.dark, this.colorTheme).text)
           Text('可以返回上一页，检查章节或重新导入题库。')
             .fontSize(13)
-            .fontColor(palette(this.dark).secondary)
+            .fontColor(palette(this.dark, this.colorTheme).secondary)
         }
         .width('100%')
         .layoutWeight(1)
