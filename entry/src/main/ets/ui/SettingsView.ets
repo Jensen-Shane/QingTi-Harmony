@@ -495,7 +495,7 @@ export struct SettingsView {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().primary)
                 .width('100%')
-              Text('轻题 0.2.3')
+              Text('轻题 0.2.5')
                 .fontSize(15)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.p().text)

@@ -51,6 +51,7 @@ struct Index {
   private practiceRequest: PracticeRequest | null = null;
   private reciteRequest: ReciteRequest | null = null;
   private examRequest: ExamRequest | null = null;
+  private bankScrollY: number = 0;
   private tabsController: HdsTabsController = new HdsTabsController();
 
   private notice(title: string, msg: string): void {
@@ -61,6 +62,7 @@ struct Index {
 
   private openBank(id: number): void {
     this.bankId = id;
+    this.bankScrollY = 0;
     this.navForward = true;
     this.screen = 1;
     this.hideTabsBar();
@@ -466,6 +468,10 @@ struct Index {
               bankId: this.bankId,
               tick: this.tick,
               dark: this.isDark,
+              initialScrollY: this.bankScrollY,
+              onScrollPos: (y: number) => {
+                this.bankScrollY = y;
+              },
               onBack: () => {
                 this.backToHome();
               },

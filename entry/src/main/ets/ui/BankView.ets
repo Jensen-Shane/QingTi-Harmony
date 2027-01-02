@@ -34,6 +34,10 @@ export struct BankView {
   onOpenSettings: () => void = () => {};
   onNotice: (title: string, msg: string) => void = (title: string, msg: string) => {};
   onDeleted: (name: string) => void = (name: string) => {};
+  initialScrollY: number = 0;
+  onScrollPos: (y: number) => void = (y: number) => {};
+  private bankScroller: Scroller = new Scroller();
+  private scrollReady: boolean = false;
   @State bank: BankSummary | null = null;
   @State chapters: ChapterSummary[] = [];
   @State resumeInfos: ChapterResumeInfo[] = [];
@@ -82,6 +86,32 @@ export struct BankView {
       this.bank = null;
       this.chapters = [];
       this.resumeInfos = [];
+    }
+  }
+
+  private restoreScroll(): void {
+    const target = this.initialScrollY;
+    setTimeout(() => {
+      try {
+        if (target > 0) {
+          this.bankScroller.scrollTo({ xOffset: 0, yOffset: target, animation: false });
+        }
+        this.scrollReady = true;
+        this.onScrollPos(this.bankScroller.currentOffset().yOffset);
+      } catch (e) {
+        this.scrollReady = true;
+      }
+    }, 0);
+  }
+
+  private reportScroll(): void {
+    if (!this.scrollReady) {
+      return;
+    }
+    try {
+      this.onScrollPos(this.bankScroller.currentOffset().yOffset);
+    } catch (e) {
+      // 忽略滚动位置读取失败
     }
   }
 
@@ -725,7 +755,7 @@ export struct BankView {
         .width('100%')
         .padding({ left: 6, right: 4, top: 4, bottom: 2 })
 
-        Scroll() {
+        Scroll(this.bankScroller) {
           Column({ space: 12 }) {
             Column({ space: 4 }) {
               Text(this.bankName())
@@ -901,6 +931,12 @@ export struct BankView {
         .width('100%')
         .align(Alignment.TopStart)
         .scrollBar(BarState.Off)
+        .onAppear(() => {
+          this.restoreScroll();
+        })
+        .onDidScroll((xOffset: number, yOffset: number) => {
+          this.reportScroll();
+        })
       }
       .width('100%')
       .height('100%')

@@ -2,9 +2,9 @@
   "app": {
     "bundleName": "com.jensen.quiz",
     "vendor": "jensen",
-    "versionCode": 6,
-    "versionName": "0.2.4",
-    "buildVersion": "6",
+    "versionCode": 7,
+    "versionName": "0.2.5",
+    "buildVersion": "7",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }

@@ -13,6 +13,7 @@ import { Palette, palette, typeColors } from './Theme';
 import { Motion, MotionCurve, MotionDuration, MotionPress } from './Motion';
 
 const AUTO_NEXT_DELAY_MS: number = 180;
+const SWIPE_DISTANCE_VP: number = 48;
 
 @Component
 export struct PracticeView {
@@ -47,6 +48,7 @@ export struct PracticeView {
   private answers: Map<string, Draft> = new Map();
   private strokes: number[][][] = [];
   private curStroke: number[][] | null = null;
+  private lastInputTouchAt: number = 0;
   private canvasW: number = 340;
   private canvasH: number = 240;
   private scroller: Scroller = new Scroller();
@@ -407,6 +409,62 @@ export struct PracticeView {
         }
       } else {
         this.commitDraft(d);
+      }
+    }
+  }
+
+  private allOptionsSelected(q: Question): boolean {
+    if (q.type !== QType.MULTI) {
+      return false;
+    }
+    const letters = optionLettersOf(q);
+    if (letters.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < letters.length; i++) {
+      if (!this.draft.selected.includes(letters[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private toggleAllOptions(q: Question): void {
+    if (q.type !== QType.MULTI || this.draft.revealed) {
+      return;
+    }
+    const letters = optionLettersOf(q);
+    const nextSel: string[] = this.allOptionsSelected(q) ? [] : letters.slice().sort();
+    const d = cloneDraft(this.draft);
+    d.selected = nextSel;
+    this.commitDraft(d);
+  }
+
+  private dismissInputFocus(): void {
+    try {
+      this.getUIContext().getFocusController().clearFocus();
+    } catch (e) {
+      // 忽略焦点清理失败
+    }
+  }
+
+  private canSwipeQuestion(): boolean {
+    return !this.finished && this.questions.length > 1 && this.sheetTab < 0 && !this.scratchOpen;
+  }
+
+  private onQuestionPanEnd(offsetX: number): void {
+    if (!this.canSwipeQuestion() || Date.now() - this.lastInputTouchAt < 400) {
+      return;
+    }
+    if (offsetX <= -SWIPE_DISTANCE_VP) {
+      if (this.index < this.questions.length - 1) {
+        this.dismissInputFocus();
+        this.next();
+      }
+    } else if (offsetX >= SWIPE_DISTANCE_VP) {
+      if (this.index > 0) {
+        this.dismissInputFocus();
+        this.prev();
       }
     }
   }
@@ -1109,6 +1167,28 @@ export struct PracticeView {
   @Builder
   optionsView(q: Question) {
     Column({ space: 10 }) {
+      if (q.type === QType.MULTI && !this.draft.revealed) {
+        Row() {
+          Text('已选 ' + this.draft.selected.length + ' / ' + optionLettersOf(q).length)
+            .fontSize(12)
+            .fontColor(this.p().secondary)
+          Blank()
+          Text(this.allOptionsSelected(q) ? '取消全选' : '全选')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().primary)
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .backgroundColor(this.p().chipBg)
+            .borderRadius(8)
+            .clickEffect(MotionPress.light)
+            .onClick(() => {
+              this.toggleAllOptions(q);
+            })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 4, right: 4 })
+      }
       ForEach(optionLettersOf(q), (letter: string, i: number) => {
         this.optionRow(q, letter, i < optionTextsOf(q).length ? optionTextsOf(q)[i] : '')
       }, (letter: string, i: number) => q.qid + '_' + letter + '_' + i + '_' +
@@ -1157,6 +1237,9 @@ export struct PracticeView {
             })
             .onBlur(() => {
               this.editing = false;
+            })
+            .onTouch((ev: TouchEvent) => {
+              this.lastInputTouchAt = Date.now();
             })
           if (this.draft.revealed && this.draft.result !== RES_CORRECT) {
             Text(this.fillRefText(q, i))
@@ -2042,24 +2125,35 @@ export struct PracticeView {
         } else if (this.finished) {
           this.completionView()
         } else {
-          Scroll(this.scroller) {
-            Column() {
-              ForEach(this.visibleQuestion(), (q: Question) => {
-                Column() {
-                  this.questionBody(q)
-                }
-                .width('100%')
-                .transition(Motion.questionSwitch(this.qNavForward))
-              }, (q: Question) => q.qid + '_body_' + this.index + '_' + this.dark)
+          Stack() {
+            Scroll(this.scroller) {
+              Column() {
+                ForEach(this.visibleQuestion(), (q: Question) => {
+                  Column() {
+                    this.questionBody(q)
+                  }
+                  .width('100%')
+                  .transition(Motion.questionSwitch(this.qNavForward))
+                }, (q: Question) => q.qid + '_body_' + this.index + '_' + this.dark)
+              }
+              .width('100%')
+              .padding({ left: 16, right: 16, top: 14, bottom: 24 })
             }
             .width('100%')
-            .padding({ left: 16, right: 16, top: 14, bottom: 24 })
+            .height('100%')
+            .align(Alignment.TopStart)
+            .scrollBar(BarState.Off)
+            .transition(Motion.panelSwitch())
           }
           .layoutWeight(1)
           .width('100%')
-          .align(Alignment.TopStart)
-          .scrollBar(BarState.Off)
-          .transition(Motion.panelSwitch())
+          .alignContent(Alignment.TopStart)
+          .gesture(
+            PanGesture({ fingers: 1, direction: PanDirection.Horizontal, distance: SWIPE_DISTANCE_VP })
+              .onActionEnd((event: GestureEvent) => {
+                this.onQuestionPanEnd(event.offsetX);
+              })
+          )
           ForEach(this.visibleQuestion(), (q: Question) => {
             this.bottomBar(q)
           }, (q: Question) => q.qid + '_bar_' + this.index + '_' + this.dark + '_' + this.answerTick)

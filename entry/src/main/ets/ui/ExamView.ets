@@ -13,6 +13,8 @@ import { RichBlocks } from '../render/RichText';
 import { Palette, palette } from './Theme';
 import { Motion, MotionPress } from './Motion';
 
+const SWIPE_DISTANCE_VP: number = 48;
+
 class AnswerCell {
   idx: number = 0;
   label: string = '';
@@ -60,6 +62,7 @@ export struct ExamView {
   private scroller: Scroller = new Scroller();
   private strokes: number[][][] = [];
   private curStroke: number[][] | null = null;
+  private lastInputTouchAt: number = 0;
   private canvasW: number = 340;
   private canvasH: number = 240;
   private canvasSettings: RenderingContextSettings = new RenderingContextSettings(true);
@@ -213,6 +216,66 @@ export struct ExamView {
       this.selectedMap.set(q.qid, next);
     }
     this.selected = next;
+  }
+
+  private allOptionsSelected(q: Question): boolean {
+    if (q.type !== QType.MULTI) {
+      return false;
+    }
+    const letters = optionLettersOf(q);
+    if (letters.length === 0) {
+      return false;
+    }
+    for (let i = 0; i < letters.length; i++) {
+      if (!this.selected.includes(letters[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private toggleAllOptions(q: Question): void {
+    if (this.phase !== EXAM_RUNNING || q.type !== QType.MULTI) {
+      return;
+    }
+    const letters = optionLettersOf(q);
+    const next: string[] = this.allOptionsSelected(q) ? [] : letters.slice().sort();
+    if (next.length === 0) {
+      this.selectedMap.delete(q.qid);
+    } else {
+      this.selectedMap.set(q.qid, next);
+    }
+    this.selected = next;
+  }
+
+  private dismissInputFocus(): void {
+    try {
+      this.getUIContext().getFocusController().clearFocus();
+    } catch (e) {
+      // 忽略焦点清理失败
+    }
+  }
+
+  private canSwipeQuestion(): boolean {
+    return (this.phase === EXAM_RUNNING || this.phase === EXAM_REVIEW) &&
+      this.questions.length > 1 && !this.sheetOpen && this.dialog === 0 && !this.scratchOpen;
+  }
+
+  private onQuestionPanEnd(offsetX: number): void {
+    if (!this.canSwipeQuestion() || Date.now() - this.lastInputTouchAt < 400) {
+      return;
+    }
+    if (offsetX <= -SWIPE_DISTANCE_VP) {
+      if (this.index < this.questions.length - 1) {
+        this.dismissInputFocus();
+        this.next();
+      }
+    } else if (offsetX >= SWIPE_DISTANCE_VP) {
+      if (this.index > 0) {
+        this.dismissInputFocus();
+        this.prev();
+      }
+    }
   }
 
   private fillValue(i: number): string {
@@ -923,6 +986,28 @@ export struct ExamView {
   @Builder
   optionsArea(q: Question) {
     Column({ space: 10 }) {
+      if (q.type === QType.MULTI && this.phase === EXAM_RUNNING) {
+        Row() {
+          Text('已选 ' + this.selected.length + ' / ' + optionLettersOf(q).length)
+            .fontSize(12)
+            .fontColor(this.p().secondary)
+          Blank()
+          Text(this.allOptionsSelected(q) ? '取消全选' : '全选')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().primary)
+            .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+            .backgroundColor(this.p().chipBg)
+            .borderRadius(8)
+            .clickEffect(MotionPress.light)
+            .onClick(() => {
+              this.toggleAllOptions(q);
+            })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .padding({ left: 4, right: 4 })
+      }
       ForEach(optionLettersOf(q), (letter: string, i: number) => {
         Row() {
           Text(letter)
@@ -1004,6 +1089,9 @@ export struct ExamView {
             .enabled(this.phase === EXAM_RUNNING)
             .onChange((val: string) => {
               this.updateFill(q, i, val);
+            })
+            .onTouch((ev: TouchEvent) => {
+              this.lastInputTouchAt = Date.now();
             })
         }
         .width('100%')
@@ -1901,25 +1989,36 @@ export struct ExamView {
         .height(1)
         .backgroundColor(this.p().divider)
 
-      Scroll(this.scroller) {
-        Column() {
-          ForEach(this.visibleQuestion(), (q: Question) => {
-            Column() {
-              this.questionBody(q)
-            }
-            .width('100%')
-            .transition(Motion.questionSwitch(this.qNavForward))
-          }, (q: Question) => q.qid + '_exam_' + this.index + '_' + this.phase + '_' + this.resultTick + '_' +
-            this.selected.join('') + '_' + this.dark)
+      Stack() {
+        Scroll(this.scroller) {
+          Column() {
+            ForEach(this.visibleQuestion(), (q: Question) => {
+              Column() {
+                this.questionBody(q)
+              }
+              .width('100%')
+              .transition(Motion.questionSwitch(this.qNavForward))
+            }, (q: Question) => q.qid + '_exam_' + this.index + '_' + this.phase + '_' + this.resultTick + '_' +
+              this.selected.join('') + '_' + this.dark)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 14, bottom: 20 })
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 20 })
-        .alignItems(HorizontalAlign.Start)
+        .height('100%')
+        .align(Alignment.TopStart)
+        .scrollBar(BarState.Off)
       }
       .layoutWeight(1)
       .width('100%')
-      .align(Alignment.TopStart)
-      .scrollBar(BarState.Off)
+      .alignContent(Alignment.TopStart)
+      .gesture(
+        PanGesture({ fingers: 1, direction: PanDirection.Horizontal, distance: SWIPE_DISTANCE_VP })
+          .onActionEnd((event: GestureEvent) => {
+            this.onQuestionPanEnd(event.offsetX);
+          })
+      )
 
       Row() {
         Text('上一题')
