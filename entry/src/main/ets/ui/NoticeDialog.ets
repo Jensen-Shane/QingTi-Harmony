@@ -1,4 +1,5 @@
 import { palette } from './Theme';
+import { Motion, MotionPress } from './Motion';
 
 @Component
 export struct NoticeDialog {
@@ -15,6 +16,7 @@ export struct NoticeDialog {
         .height('100%')
         .backgroundColor(palette(this.dark, this.colorTheme).scrim)
         .onClick(() => this.onClose())
+        .transition(Motion.dialogScrim())
 
       Column() {
         Text(this.title)
@@ -43,6 +45,7 @@ export struct NoticeDialog {
           .backgroundColor(palette(this.dark, this.colorTheme).primary)
           .borderRadius(12)
           .margin({ top: 18 })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.onClose())
       }
       .width('86%')
@@ -50,9 +53,9 @@ export struct NoticeDialog {
       .padding(20)
       .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 }

@@ -3,6 +3,7 @@ import { picker } from '@kit.CoreFileKit';
 import { FONT_LABELS, Settings, THEME_LABELS } from '../data/Settings';
 import { exportBackup } from '../data/Backup';
 import { COLOR_THEME_NAMES, Palette, palette } from './Theme';
+import { MotionPress } from './Motion';
 
 class OptionItem {
   label: string = '';
@@ -216,6 +217,7 @@ export struct SettingsView {
           radius: 12
         })
         .borderRadius(12)
+        .clickEffect(MotionPress.middle)
         .onClick(() => {
           this.chooseColorTheme(o.value);
         })
@@ -263,6 +265,7 @@ export struct SettingsView {
                       radius: 10
                     })
                     .borderRadius(10)
+                    .clickEffect(MotionPress.light)
                     .onClick(() => {
                       this.chooseTheme(o.value);
                     })
@@ -306,6 +309,7 @@ export struct SettingsView {
                       radius: 10
                     })
                     .borderRadius(10)
+                    .clickEffect(MotionPress.light)
                     .onClick(() => {
                       this.chooseFont(o.value);
                     })
@@ -452,6 +456,7 @@ export struct SettingsView {
                   .borderRadius(10)
                   .opacity(this.working ? 0.5 : 1)
                   .enabled(!this.working)
+                  .clickEffect(this.working ? null : MotionPress.light)
                   .onClick(() => {
                     this.exportFlow();
                   })
@@ -467,6 +472,7 @@ export struct SettingsView {
                   .borderRadius(10)
                   .opacity(this.working ? 0.5 : 1)
                   .enabled(!this.working)
+                  .clickEffect(this.working ? null : MotionPress.light)
                   .onClick(() => {
                     this.pickRestoreFlow();
                   })

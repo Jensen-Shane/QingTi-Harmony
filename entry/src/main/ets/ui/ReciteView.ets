@@ -4,6 +4,7 @@ import { AppEnv } from '../data/AppEnv';
 import { ReciteRequest, formatPoints, optionLettersOf, optionTextsOf } from '../data/PracticeCore';
 import { RichBlocks, InlineRichText } from '../render/RichText';
 import { Palette, palette } from './Theme';
+import { Motion, MotionPress } from './Motion';
 
 @Component
 export struct ReciteView {
@@ -18,6 +19,7 @@ export struct ReciteView {
   @State bankName: string = '';
   @State assetRoot: string = '';
   @State favorites: string[] = [];
+  @State qNavForward: boolean = true;
   private scroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
@@ -81,6 +83,7 @@ export struct ReciteView {
     if (i < 0 || i >= this.questions.length) {
       return;
     }
+    this.qNavForward = i >= this.index;
     this.index = i;
     this.scrollTop();
   }
@@ -315,6 +318,7 @@ export struct ReciteView {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.p().primary)
           .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.onBack())
         Column({ space: 1 }) {
           Text('背题模式 · ' + this.title)
@@ -341,6 +345,7 @@ export struct ReciteView {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.isFav((this.current() as Question).qid) ? this.p().tertiaryAccent : this.p().secondary)
             .padding({ left: 6, right: 8, top: 8, bottom: 8 })
+            .clickEffect(MotionPress.light)
             .onClick(() => this.toggleFav((this.current() as Question).qid))
         }
       }
@@ -369,6 +374,7 @@ export struct ReciteView {
             .padding({ left: 22, right: 22, top: 10, bottom: 10 })
             .backgroundColor(this.p().primary)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => this.onBack())
         }
         .width('100%')
@@ -378,7 +384,11 @@ export struct ReciteView {
         Scroll(this.scroller) {
           Column() {
             ForEach(this.visibleQuestion(), (q: Question) => {
-              this.questionContent(q)
+              Column() {
+                this.questionContent(q)
+              }
+              .width('100%')
+              .transition(Motion.questionSwitch(this.qNavForward))
             }, (q: Question) => q.qid + '_rbody_' + this.index + '_' + this.dark)
           }
           .width('100%')
@@ -396,6 +406,7 @@ export struct ReciteView {
             .fontColor(this.index > 0 ? this.p().text : this.p().tertiary)
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .border({ width: 1, color: this.p().border, radius: 10 })
+            .clickEffect(this.index > 0 ? MotionPress.light : null)
             .onClick(() => this.go(this.index - 1))
           Blank()
           Text((this.index + 1) + ' / ' + this.questions.length)
@@ -409,6 +420,7 @@ export struct ReciteView {
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .backgroundColor(this.index < this.questions.length - 1 ? this.p().primaryContainer : this.p().chipBg)
             .borderRadius(10)
+            .clickEffect(this.index < this.questions.length - 1 ? MotionPress.light : null)
             .onClick(() => this.go(this.index + 1))
         }
         .width('100%')

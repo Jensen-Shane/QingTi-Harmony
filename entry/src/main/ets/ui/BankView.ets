@@ -4,6 +4,7 @@ import { decodeResume, resumeKey } from '../data/Resume';
 import { PracticeMode, PracticeRequest, ReciteRequest } from '../data/PracticeCore';
 import { ExamRequest } from '../data/ExamCore';
 import { palette } from './Theme';
+import { Motion, MotionPress } from './Motion';
 import { clearImageCache } from '../render/ImageStore';
 
 class ChapterResumeInfo {
@@ -216,6 +217,7 @@ export struct BankView {
     .borderRadius(14)
     .alignItems(HorizontalAlign.Start)
     .opacity(enabled ? 1 : 0.6)
+    .clickEffect(enabled ? MotionPress.middle : null)
     .onClick(() => {
       if (enabled) {
         this.onEntry(kind);
@@ -238,6 +240,7 @@ export struct BankView {
       })
       .borderRadius(18)
       .margin({ right: 8, bottom: 6 })
+      .clickEffect(MotionPress.light)
       .onClick(() => action())
   }
 
@@ -251,6 +254,7 @@ export struct BankView {
         .onClick(() => {
           this.showRandom = false;
         })
+        .transition(Motion.dialogScrim())
       Column({ space: 10 }) {
         Text('随机抽题')
           .fontSize(18)
@@ -273,6 +277,7 @@ export struct BankView {
               .height(42)
               .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
               .borderRadius(10)
+              .clickEffect(MotionPress.light)
               .onClick(() => this.startRandom(n))
           }, (n: number) => 'rnd_' + n + '_' + this.dark + '_' + this.colorTheme)
         }
@@ -283,6 +288,7 @@ export struct BankView {
           .textAlign(TextAlign.Center)
           .width('100%')
           .padding({ top: 9, bottom: 4 })
+          .clickEffect(MotionPress.light)
           .onClick(() => {
             this.showRandom = false;
           })
@@ -293,11 +299,11 @@ export struct BankView {
       .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
       .alignItems(HorizontalAlign.Start)
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   // ---------- 模拟考试组卷 ----------
@@ -421,6 +427,7 @@ export struct BankView {
       })
       .borderRadius(18)
       .margin({ right: 8, bottom: 8 })
+      .clickEffect(MotionPress.light)
       .onClick(() => action())
   }
 
@@ -452,6 +459,7 @@ export struct BankView {
         .onClick(() => {
           this.showDelete = false;
         })
+        .transition(Motion.dialogScrim())
       Column({ space: 12 }) {
         Text('删除题库')
           .fontSize(18)
@@ -474,6 +482,7 @@ export struct BankView {
             .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
             .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.showDelete = false;
             })
@@ -486,6 +495,7 @@ export struct BankView {
             .height(42)
             .backgroundColor(palette(this.dark, this.colorTheme).errorContainer)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.confirmDelete();
             })
@@ -501,11 +511,11 @@ export struct BankView {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -518,6 +528,7 @@ export struct BankView {
         .onClick(() => {
           this.examOpen = false;
         })
+        .transition(Motion.dialogScrim())
       Column() {
         Text('模拟考试')
           .fontSize(18)
@@ -638,6 +649,7 @@ export struct BankView {
             .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
             .border({ width: 1, color: palette(this.dark, this.colorTheme).border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.examOpen = false;
             })
@@ -650,6 +662,7 @@ export struct BankView {
             .height(42)
             .backgroundColor(palette(this.dark, this.colorTheme).primary)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.startExam();
             })
@@ -665,11 +678,11 @@ export struct BankView {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -686,6 +699,7 @@ export struct BankView {
               .fontColor(palette(this.dark, this.colorTheme).primary)
           }
           .padding({ left: 10, right: 12, top: 8, bottom: 8 })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.onBack())
 
           Blank()
@@ -695,6 +709,7 @@ export struct BankView {
                 .fontSize(14)
                 .fontColor(palette(this.dark, this.colorTheme).error)
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+                .clickEffect(MotionPress.light)
                 .onClick(() => {
                   this.showDelete = true;
                 })
@@ -703,6 +718,7 @@ export struct BankView {
               .fontSize(14)
               .fontColor(palette(this.dark, this.colorTheme).primary)
               .padding({ left: 8, right: 12, top: 8, bottom: 8 })
+              .clickEffect(MotionPress.light)
               .onClick(() => this.onOpenSettings())
           }
         }
@@ -759,6 +775,7 @@ export struct BankView {
               .height(46)
               .backgroundColor(palette(this.dark, this.colorTheme).primaryContainer)
               .borderRadius(12)
+              .clickEffect(MotionPress.light)
               .onClick(() => this.onPreview(0))
 
             Text('练习模式')
@@ -826,6 +843,7 @@ export struct BankView {
                         .fontSize(12)
                         .fontColor(palette(this.dark, this.colorTheme).primary)
                         .padding({ left: 8, right: 2, top: 4, bottom: 4 })
+                        .clickEffect(MotionPress.light)
                         .onClick(() => this.onPreview(ch.id))
                     }
                   }

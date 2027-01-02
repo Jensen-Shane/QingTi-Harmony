@@ -10,6 +10,7 @@ import {
 } from '../data/PracticeCore';
 import { RichBlocks } from '../render/RichText';
 import { Palette, palette, typeColors } from './Theme';
+import { Motion, MotionCurve, MotionDuration, MotionPress } from './Motion';
 
 const AUTO_NEXT_DELAY_MS: number = 180;
 
@@ -1008,6 +1009,15 @@ export struct PracticeView {
     this.sheetTab = tab;
   }
 
+  private setSheetTab(tab: number): void {
+    this.getUIContext().animateTo({
+      duration: MotionDuration.micro,
+      curve: MotionCurve.standard
+    }, () => {
+      this.sheetTab = tab;
+    });
+  }
+
   private chapterSubtitle(ch: ChapterSummary): string {
     let s = ch.questions + ' 题';
     try {
@@ -1092,6 +1102,7 @@ export struct PracticeView {
       color: this.optionBorderColor(q, letter),
       radius: 12
     })
+    .clickEffect(this.draft.revealed ? null : MotionPress.middle)
     .onClick(() => this.clickOption(q, letter))
   }
 
@@ -1180,6 +1191,7 @@ export struct PracticeView {
           .padding(14)
           .backgroundColor(this.p().surfaceAlt)
           .border({ width: 1, color: this.p().border, radius: 12 })
+          .transition(Motion.reveal())
       } else {
         Column({ space: 8 }) {
           Text('参考答案')
@@ -1200,6 +1212,7 @@ export struct PracticeView {
         .backgroundColor(this.p().surfaceAlt)
         .border({ width: 1, color: this.p().border, radius: 12 })
         .alignItems(HorizontalAlign.Start)
+        .transition(Motion.reveal())
 
         Text('自评掌握程度（计入统计）')
           .fontSize(13)
@@ -1225,6 +1238,7 @@ export struct PracticeView {
             color: this.draft.result === RES_CORRECT ? this.p().primary : this.p().border,
             radius: 10
           })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.selfEval(RES_CORRECT))
 
           Column() {
@@ -1243,6 +1257,7 @@ export struct PracticeView {
             color: this.draft.result === RES_HALF ? this.p().tertiaryAccent : this.p().border,
             radius: 10
           })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.selfEval(RES_HALF))
 
           Column() {
@@ -1261,6 +1276,7 @@ export struct PracticeView {
             color: this.draft.result === RES_WRONG ? this.p().error : this.p().border,
             radius: 10
           })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.selfEval(RES_WRONG))
         }
         .width('100%')
@@ -1283,6 +1299,7 @@ export struct PracticeView {
             .fontSize(13)
             .fontColor(this.feedbackFg())
             .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+            .clickEffect(MotionPress.light)
             .onClick(() => this.overrideCorrect())
         }
         if (this.qstate !== null && this.qstate.wrong) {
@@ -1290,6 +1307,7 @@ export struct PracticeView {
             .fontSize(13)
             .fontColor(this.feedbackFg())
             .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+            .clickEffect(MotionPress.light)
             .onClick(() => this.removeWrong())
         }
       }
@@ -1326,6 +1344,7 @@ export struct PracticeView {
     .backgroundColor(this.feedbackBg())
     .borderRadius(12)
     .alignItems(HorizontalAlign.Start)
+    .transition(Motion.reveal())
   }
 
   @Builder
@@ -1349,6 +1368,7 @@ export struct PracticeView {
     .backgroundColor(this.p().surfaceAlt)
     .border({ width: 1, color: this.p().border, radius: 12 })
     .alignItems(HorizontalAlign.Start)
+    .transition(Motion.reveal())
   }
 
   @Builder
@@ -1360,6 +1380,7 @@ export struct PracticeView {
         .fontColor(this.p().primary)
         .padding({ left: 14, right: 14, top: 9, bottom: 9 })
         .border({ width: 1, color: this.p().border, radius: 10 })
+        .clickEffect(MotionPress.light)
         .onClick(() => {
           this.scratchOpen = !this.scratchOpen;
         })
@@ -1374,6 +1395,7 @@ export struct PracticeView {
               .fontSize(13)
               .fontColor(this.strokeCount > 0 ? this.p().primary : this.p().tertiary)
               .padding({ left: 10, right: 8, top: 6, bottom: 6 })
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.undoStroke();
               })
@@ -1381,6 +1403,7 @@ export struct PracticeView {
               .fontSize(13)
               .fontColor(this.strokeCount > 0 ? this.p().primary : this.p().tertiary)
               .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.clearScratch();
               })
@@ -1408,6 +1431,7 @@ export struct PracticeView {
         .backgroundColor(this.p().surfaceAlt)
         .border({ width: 1, color: this.p().border, radius: 12 })
         .padding({ bottom: 1 })
+        .transition(Motion.reveal())
       }
     }
     .width('100%')
@@ -1486,6 +1510,7 @@ export struct PracticeView {
         .fontColor(this.index > 0 ? this.p().text : this.p().tertiary)
         .padding({ left: 16, right: 16, top: 10, bottom: 10 })
         .border({ width: 1, color: this.p().border, radius: 10 })
+        .clickEffect(MotionPress.light)
         .onClick(() => {
           this.prev();
         })
@@ -1501,6 +1526,7 @@ export struct PracticeView {
         .padding({ left: 18, right: 18, top: 10, bottom: 10 })
         .backgroundColor(this.canPrimary(q) ? this.p().primary : this.p().chipBg)
         .borderRadius(10)
+        .clickEffect(this.canPrimary(q) ? MotionPress.light : null)
         .onClick(() => {
           if (this.canPrimary(q)) {
             this.primaryAction();
@@ -1580,6 +1606,7 @@ export struct PracticeView {
             .fontColor(this.p().text)
             .padding({ left: 18, right: 18, top: 11, bottom: 11 })
             .border({ width: 1, color: this.p().border, radius: 10 })
+            .clickEffect(MotionPress.light)
             .onClick(() => this.restart())
           Text('返回')
             .fontSize(14)
@@ -1588,6 +1615,7 @@ export struct PracticeView {
             .padding({ left: 22, right: 22, top: 11, bottom: 11 })
             .backgroundColor(this.p().primary)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => this.leave())
         }
         .margin({ top: 6 })
@@ -1596,6 +1624,7 @@ export struct PracticeView {
           .fontSize(13)
           .fontColor(this.p().primary)
           .padding({ top: 8, bottom: 8 })
+          .clickEffect(MotionPress.light)
           .onClick(() => this.reopen())
       }
       .width('100%')
@@ -1606,6 +1635,7 @@ export struct PracticeView {
     .width('100%')
     .align(Alignment.TopStart)
     .scrollBar(BarState.Off)
+    .transition(Motion.panelSwitch())
   }
 
   @Builder
@@ -1626,11 +1656,13 @@ export struct PracticeView {
         .backgroundColor(this.p().primary)
         .borderRadius(10)
         .margin({ top: 6 })
+        .clickEffect(MotionPress.light)
         .onClick(() => this.leave())
     }
     .width('100%')
     .layoutWeight(1)
     .justifyContent(FlexAlign.Center)
+    .transition(Motion.panelSwitch())
   }
 
   // ---------- UI：侧边面板 ----------
@@ -1712,6 +1744,7 @@ export struct PracticeView {
       color: i === this.index ? this.p().primary : this.p().border,
       radius: 10
     })
+    .clickEffect(MotionPress.light)
     .onClick(() => {
       this.sheetTab = -1;
       this.goTo(i);
@@ -1778,6 +1811,7 @@ export struct PracticeView {
             .padding({ left: 10, right: 10, top: 9, bottom: 9 })
             .backgroundColor(this.isActiveChapter(ch) ? this.p().secondaryContainer : this.p().surface)
             .borderRadius(10)
+            .clickEffect(MotionPress.middle)
             .onClick(() => this.switchChapter(ch))
           }, (ch: ChapterSummary) => ch.id + '_' + this.requestChapterId + '_' + this.answerTick + '_' + this.dark)
         }
@@ -1789,6 +1823,7 @@ export struct PracticeView {
     .width('100%')
     .align(Alignment.TopStart)
     .scrollBar(BarState.Off)
+    .transition(Motion.panelSwitch())
   }
 
   @Builder
@@ -1846,6 +1881,7 @@ export struct PracticeView {
     .layoutWeight(1)
     .width('100%')
     .padding({ top: 4, bottom: 4 })
+    .transition(Motion.panelSwitch())
   }
 
   @Builder
@@ -1858,6 +1894,7 @@ export struct PracticeView {
         .onClick(() => {
           this.sheetTab = -1;
         })
+        .transition(Motion.dialogScrim())
       Column() {
         Row() {
           Text('✕ 关闭')
@@ -1865,6 +1902,7 @@ export struct PracticeView {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.p().primary)
             .padding({ left: 4, right: 8, top: 6, bottom: 6 })
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.sheetTab = -1;
             })
@@ -1891,8 +1929,9 @@ export struct PracticeView {
           .justifyContent(FlexAlign.Center)
           .backgroundColor(this.sheetTab === 0 ? this.p().primaryContainer : this.p().chipBg)
           .borderRadius(10)
+          .clickEffect(MotionPress.light)
           .onClick(() => {
-            this.sheetTab = 0;
+            this.setSheetTab(0);
           })
           Column() {
             Text('答题卡')
@@ -1905,8 +1944,9 @@ export struct PracticeView {
           .justifyContent(FlexAlign.Center)
           .backgroundColor(this.sheetTab === 1 ? this.p().primaryContainer : this.p().chipBg)
           .borderRadius(10)
+          .clickEffect(MotionPress.light)
           .onClick(() => {
-            this.sheetTab = 1;
+            this.setSheetTab(1);
           })
         }
         .width('100%')
@@ -1925,11 +1965,11 @@ export struct PracticeView {
       .borderRadius(20)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -1941,6 +1981,7 @@ export struct PracticeView {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.p().primary)
             .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+            .clickEffect(MotionPress.light)
             .onClick(() => this.leave())
           Column({ space: 1 }) {
             Text(this.requestTitle())
@@ -1966,17 +2007,20 @@ export struct PracticeView {
               .fontSize(13)
               .fontColor(this.p().primary)
               .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+              .clickEffect(MotionPress.light)
               .onClick(() => this.openSheet(0))
             Text('答题卡')
               .fontSize(13)
               .fontColor(this.p().primary)
               .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+              .clickEffect(MotionPress.light)
               .onClick(() => this.openSheet(1))
             if (this.currentQuestion() !== null) {
               Text(this.isFavorite() ? '★ 已收藏' : '☆ 收藏')
                 .fontSize(13)
                 .fontColor(this.isFavorite() ? this.p().tertiaryAccent : this.p().secondary)
                 .padding({ left: 6, right: 8, top: 8, bottom: 8 })
+                .clickEffect(MotionPress.light)
                 .onClick(() => this.toggleFavorite())
             }
           }
@@ -2005,12 +2049,7 @@ export struct PracticeView {
                   this.questionBody(q)
                 }
                 .width('100%')
-                .transition(TransitionEffect.asymmetric(
-                  TransitionEffect.translate({ x: this.qNavForward ? 24 : -24, y: 0 })
-                    .combine(TransitionEffect.OPACITY)
-                    .animation({ duration: 210, curve: Curve.EaseOut }),
-                  TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.EaseIn })
-                ))
+                .transition(Motion.questionSwitch(this.qNavForward))
               }, (q: Question) => q.qid + '_body_' + this.index + '_' + this.dark)
             }
             .width('100%')
@@ -2020,6 +2059,7 @@ export struct PracticeView {
           .width('100%')
           .align(Alignment.TopStart)
           .scrollBar(BarState.Off)
+          .transition(Motion.panelSwitch())
           ForEach(this.visibleQuestion(), (q: Question) => {
             this.bottomBar(q)
           }, (q: Question) => q.qid + '_bar_' + this.index + '_' + this.dark + '_' + this.answerTick)

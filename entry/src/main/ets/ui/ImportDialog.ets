@@ -2,6 +2,7 @@ import { PreparedImport } from '../importer/ImportService';
 import { ImportIssue, ParsedBank } from '../importer/BankParser';
 import { ALL_TYPES, qtypeLabel } from '../data/Models';
 import { palette } from './Theme';
+import { Motion, MotionPress } from './Motion';
 
 @Component
 export struct ImportDialog {
@@ -121,6 +122,7 @@ export struct ImportDialog {
         .height('100%')
         .backgroundColor(palette(this.dark, this.colorTheme).scrim)
         .onClick(() => this.onCancel())
+        .transition(Motion.dialogScrim())
 
       Scroll() {
         Column({ space: 12 }) {
@@ -261,6 +263,7 @@ export struct ImportDialog {
                   .border({ width: 1.5, color: !this.rebuild ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).border })
                   .backgroundColor(!this.rebuild ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
                   .alignItems(HorizontalAlign.Start)
+                  .clickEffect(MotionPress.middle)
                   .onClick(() => {
                     this.rebuild = false;
                   })
@@ -291,6 +294,7 @@ export struct ImportDialog {
                   .border({ width: 1.5, color: this.rebuild ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).border })
                   .backgroundColor(this.rebuild ? palette(this.dark, this.colorTheme).primaryContainer : palette(this.dark, this.colorTheme).surfaceAlt)
                   .alignItems(HorizontalAlign.Start)
+                  .clickEffect(MotionPress.middle)
                   .onClick(() => {
                     this.rebuild = true;
                   })
@@ -314,6 +318,7 @@ export struct ImportDialog {
                 .height(44)
                 .backgroundColor(palette(this.dark, this.colorTheme).surfaceAlt)
                 .borderRadius(12)
+                .clickEffect(MotionPress.light)
                 .onClick(() => this.onCancel())
             }
             Text(this.hasFatal() ? '关闭' : this.confirmText())
@@ -325,6 +330,7 @@ export struct ImportDialog {
               .height(44)
               .backgroundColor(this.canConfirm() ? palette(this.dark, this.colorTheme).primary : palette(this.dark, this.colorTheme).chipBg)
               .borderRadius(12)
+              .clickEffect(this.canConfirm() || this.hasFatal() ? MotionPress.light : null)
               .onClick(() => {
                 if (this.hasFatal()) {
                   this.onCancel();
@@ -345,9 +351,9 @@ export struct ImportDialog {
       .backgroundColor(palette(this.dark, this.colorTheme).surface)
       .borderRadius(20)
       .scrollBar(BarState.Auto)
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 }

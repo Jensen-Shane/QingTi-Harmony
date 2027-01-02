@@ -2,6 +2,7 @@ import { Question, QType, qtypeLabel } from '../data/Models';
 import { Db } from '../data/Db';
 import { RichBlocks, InlineRichText } from '../render/RichText';
 import { palette, typeColors } from './Theme';
+import { MotionPress } from './Motion';
 
 class QuestionDataSource implements IDataSource {
   private data: Question[] = [];
@@ -264,6 +265,7 @@ export struct QuestionPreviewView {
             .fontColor(palette(this.dark, this.colorTheme).primary)
         }
         .padding({ left: 10, right: 12, top: 8, bottom: 8 })
+        .clickEffect(MotionPress.light)
         .onClick(() => this.onBack())
 
         Column() {

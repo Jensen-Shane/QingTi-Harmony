@@ -1,6 +1,7 @@
 import { BankSummary, accuracyOf, formatPercent } from '../data/Models';
 import { Db } from '../data/Db';
 import { palette } from './Theme';
+import { MotionPress } from './Motion';
 
 @Component
 export struct HomeView {
@@ -97,6 +98,7 @@ export struct HomeView {
               .height(46)
               .backgroundColor(palette(this.dark, this.colorTheme).primary)
               .borderRadius(12)
+              .clickEffect(MotionPress.light)
               .onClick(() => this.onImport())
           }
           .width('100%')
@@ -209,6 +211,7 @@ export struct HomeView {
               .backgroundColor(palette(this.dark, this.colorTheme).surface)
               .borderRadius(16)
               .alignItems(HorizontalAlign.Start)
+              .clickEffect(MotionPress.middle)
               .onClick(() => this.onOpenBank(b.id))
             }, (b: BankSummary, idx: number) => this.bankKey(b, idx))
           }

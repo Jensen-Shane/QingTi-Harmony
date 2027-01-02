@@ -6,6 +6,7 @@ import { PreparedImport, cleanupPrepared, prepareImport } from '../importer/Impo
 import { Db, SaveResult } from '../data/Db';
 import { AppEnv } from '../data/AppEnv';
 import { palette } from '../ui/Theme';
+import { Motion, MotionDuration, MotionPress } from '../ui/Motion';
 import { HomeView } from '../ui/HomeView';
 import { BankView } from '../ui/BankView';
 import { QuestionPreviewView } from '../ui/QuestionPreviewView';
@@ -442,7 +443,7 @@ struct Index {
         materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
       }
     })
-    .animationDuration(240)
+    .animationDuration(MotionDuration.page)
     .backgroundColor(palette(this.isDark, this.colorTheme).bg)
     .onChange((idx: number) => {
       this.switchTab(idx);
@@ -494,12 +495,7 @@ struct Index {
           .width('100%')
           .height('100%')
           .backgroundColor(palette(this.isDark, this.colorTheme).bg)
-          .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
-              .combine(TransitionEffect.OPACITY)
-              .animation({ duration: 240, curve: Curve.EaseOut }),
-            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
-          ))
+          .transition(Motion.pageSwitch(this.navForward))
         } else if (this.screen === 2) {
           Column() {
             QuestionPreviewView({
@@ -517,12 +513,7 @@ struct Index {
           .width('100%')
           .height('100%')
           .backgroundColor(palette(this.isDark, this.colorTheme).bg)
-          .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
-              .combine(TransitionEffect.OPACITY)
-              .animation({ duration: 240, curve: Curve.EaseOut }),
-            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
-          ))
+          .transition(Motion.pageSwitch(this.navForward))
         } else if (this.screen === 3) {
           Column() {
             PracticeView({
@@ -538,12 +529,7 @@ struct Index {
           .width('100%')
           .height('100%')
           .backgroundColor(palette(this.isDark, this.colorTheme).bg)
-          .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
-              .combine(TransitionEffect.OPACITY)
-              .animation({ duration: 240, curve: Curve.EaseOut }),
-            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
-          ))
+          .transition(Motion.pageSwitch(this.navForward))
         } else if (this.screen === 4) {
           Column() {
             ReciteView({
@@ -557,12 +543,7 @@ struct Index {
           .width('100%')
           .height('100%')
           .backgroundColor(palette(this.isDark, this.colorTheme).bg)
-          .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
-              .combine(TransitionEffect.OPACITY)
-              .animation({ duration: 240, curve: Curve.EaseOut }),
-            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
-          ))
+          .transition(Motion.pageSwitch(this.navForward))
         } else if (this.screen === 5) {
           Column() {
             ExamView({
@@ -582,12 +563,7 @@ struct Index {
           .width('100%')
           .height('100%')
           .backgroundColor(palette(this.isDark, this.colorTheme).bg)
-          .transition(TransitionEffect.asymmetric(
-            TransitionEffect.translate({ x: this.navForward ? 28 : -28, y: 0 })
-              .combine(TransitionEffect.OPACITY)
-              .animation({ duration: 240, curve: Curve.EaseOut }),
-            TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseIn })
-          ))
+          .transition(Motion.pageSwitch(this.navForward))
         }
       }
       .width('100%')
@@ -609,6 +585,7 @@ struct Index {
         .onClick(() => {
           this.restoreUri = '';
         })
+        .transition(Motion.dialogScrim())
       Column({ space: 12 }) {
         Text('导入恢复备份')
           .fontSize(18)
@@ -631,6 +608,7 @@ struct Index {
             .backgroundColor(palette(this.isDark, this.colorTheme).surfaceAlt)
             .border({ width: 1, color: palette(this.isDark, this.colorTheme).border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.restoreUri = '';
             })
@@ -643,6 +621,7 @@ struct Index {
             .height(42)
             .backgroundColor(palette(this.isDark, this.colorTheme).errorContainer)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.confirmRestore();
             })
@@ -658,11 +637,11 @@ struct Index {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -719,7 +698,7 @@ struct Index {
         }
         .width('100%')
         .height('100%')
-        .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
+        .transition(Motion.overlayFade())
       }
     }
     .width('100%')

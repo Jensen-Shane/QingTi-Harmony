@@ -11,6 +11,7 @@ import {
 } from '../data/PracticeCore';
 import { RichBlocks } from '../render/RichText';
 import { Palette, palette } from './Theme';
+import { Motion, MotionPress } from './Motion';
 
 class AnswerCell {
   idx: number = 0;
@@ -47,6 +48,7 @@ export struct ExamView {
   @State liveScore: number = 0;
   @State scratchOpen: boolean = false;
   @State strokeCount: number = 0;
+  @State qNavForward: boolean = true;
 
   private req: ExamRequest | null = null;
   private durationMin: number = 0;
@@ -418,6 +420,7 @@ export struct ExamView {
     if (i < 0 || i >= this.questions.length || this.phase === EXAM_RESULT) {
       return;
     }
+    this.qNavForward = i >= this.index;
     this.index = i;
     this.loadCurrent();
     this.clearStrokes();
@@ -858,6 +861,7 @@ export struct ExamView {
         .padding({ left: 14, right: 14, top: 9, bottom: 9 })
         .border({ width: 1, color: this.p().border, radius: 10 })
         .borderRadius(10)
+        .clickEffect(MotionPress.light)
         .onClick(() => {
           this.scratchOpen = !this.scratchOpen;
         })
@@ -872,6 +876,7 @@ export struct ExamView {
               .fontSize(13)
               .fontColor(this.strokeCount > 0 ? this.p().primary : this.p().tertiary)
               .padding({ left: 10, right: 8, top: 6, bottom: 6 })
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.undoStroke();
               })
@@ -879,6 +884,7 @@ export struct ExamView {
               .fontSize(13)
               .fontColor(this.strokeCount > 0 ? this.p().primary : this.p().tertiary)
               .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.clearScratch();
               })
@@ -907,6 +913,7 @@ export struct ExamView {
         .border({ width: 1, color: this.p().border, radius: 12 })
         .borderRadius(12)
         .padding({ bottom: 1 })
+        .transition(Motion.reveal())
       }
     }
     .width('100%')
@@ -955,6 +962,7 @@ export struct ExamView {
         .border({ width: this.optBorderW(q, letter), color: this.optBorder(q, letter), radius: 12 })
         .borderRadius(12)
         .alignItems(VerticalAlign.Top)
+        .clickEffect(this.phase === EXAM_RUNNING ? MotionPress.middle : null)
         .onClick(() => {
           this.clickOption(q, letter);
         })
@@ -1085,6 +1093,7 @@ export struct ExamView {
                 .backgroundColor(this.p().primaryContainer)
                 .border({ width: 1, color: this.p().primary, radius: 10 })
                 .borderRadius(10)
+                .clickEffect(MotionPress.light)
                 .onClick(() => {
                   this.selfEval(q, RES_CORRECT);
                 })
@@ -1098,6 +1107,7 @@ export struct ExamView {
                 .backgroundColor(this.p().tertiaryContainer)
                 .border({ width: 1, color: this.p().tertiaryAccent, radius: 10 })
                 .borderRadius(10)
+                .clickEffect(MotionPress.light)
                 .onClick(() => {
                   this.selfEval(q, RES_HALF);
                 })
@@ -1111,6 +1121,7 @@ export struct ExamView {
                 .backgroundColor(this.p().errorContainer)
                 .border({ width: 1, color: this.p().error, radius: 10 })
                 .borderRadius(10)
+                .clickEffect(MotionPress.light)
                 .onClick(() => {
                   this.selfEval(q, RES_WRONG);
                 })
@@ -1280,6 +1291,7 @@ export struct ExamView {
         .onClick(() => {
           this.sheetOpen = false;
         })
+        .transition(Motion.dialogScrim())
       Column() {
         Row() {
           Text('答题卡')
@@ -1291,6 +1303,7 @@ export struct ExamView {
             .fontSize(14)
             .fontColor(this.p().primary)
             .padding({ left: 10, right: 4, top: 6, bottom: 6 })
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.sheetOpen = false;
             })
@@ -1314,6 +1327,7 @@ export struct ExamView {
                     .border({ width: cell.current ? 2 : 1, color: cell.border, radius: 8 })
                     .borderRadius(8)
                     .opacity(cell.pendingSubj ? 0.55 : 1)
+                    .clickEffect(MotionPress.light)
                     .onClick(() => {
                       this.sheetOpen = false;
                       this.goTo(cell.idx);
@@ -1390,6 +1404,7 @@ export struct ExamView {
             .backgroundColor(this.p().primaryContainer)
             .borderRadius(10)
             .margin({ top: 10 })
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.sheetOpen = false;
               this.dialog = 2;
@@ -1406,6 +1421,7 @@ export struct ExamView {
             .border({ width: 1, color: this.p().border, radius: 10 })
             .borderRadius(10)
             .margin({ top: 10 })
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.sheetOpen = false;
               this.phase = EXAM_RESULT;
@@ -1420,11 +1436,11 @@ export struct ExamView {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1437,6 +1453,7 @@ export struct ExamView {
         .onClick(() => {
           this.dialog = 0;
         })
+        .transition(Motion.dialogScrim())
       Column({ space: 10 }) {
         Text('退出本次考试？')
           .fontSize(18)
@@ -1458,6 +1475,7 @@ export struct ExamView {
             .height(42)
             .backgroundColor(this.p().errorContainer)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.dialog = 0;
               this.onBack();
@@ -1472,6 +1490,7 @@ export struct ExamView {
             .backgroundColor(this.p().primaryContainer)
             .border({ width: 1, color: this.p().primary, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.dialog = 0;
             })
@@ -1487,11 +1506,11 @@ export struct ExamView {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1504,6 +1523,7 @@ export struct ExamView {
         .onClick(() => {
           this.dialog = 0;
         })
+        .transition(Motion.dialogScrim())
       Column({ space: 10 }) {
         Text('确认交卷？')
           .fontSize(18)
@@ -1526,6 +1546,7 @@ export struct ExamView {
             .backgroundColor(this.p().surfaceAlt)
             .border({ width: 1, color: this.p().border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.dialog = 0;
             })
@@ -1538,6 +1559,7 @@ export struct ExamView {
             .height(42)
             .backgroundColor(this.p().primary)
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.submit(false);
             })
@@ -1553,11 +1575,11 @@ export struct ExamView {
       .alignItems(HorizontalAlign.Start)
       .onClick(() => {
       })
+      .transition(Motion.dialogCard())
     }
     .width('100%')
     .height('100%')
     .alignContent(Alignment.Center)
-    .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1575,6 +1597,7 @@ export struct ExamView {
         .padding({ left: 24, right: 24, top: 11, bottom: 11 })
         .backgroundColor(this.p().primary)
         .borderRadius(10)
+        .clickEffect(MotionPress.light)
         .onClick(() => {
           this.onBack();
         })
@@ -1583,6 +1606,7 @@ export struct ExamView {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
+    .transition(Motion.panelSwitch())
   }
 
   @Builder
@@ -1731,6 +1755,7 @@ export struct ExamView {
           .backgroundColor(this.p().primary)
           .borderRadius(10)
           .margin({ top: 22 })
+          .clickEffect(MotionPress.light)
           .onClick(() => {
             this.index = 0;
             this.loadCurrent();
@@ -1751,6 +1776,7 @@ export struct ExamView {
             .backgroundColor(this.p().surface)
             .border({ width: 1, color: this.p().border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.restart();
             })
@@ -1764,6 +1790,7 @@ export struct ExamView {
             .backgroundColor(this.p().surface)
             .border({ width: 1, color: this.p().border, radius: 10 })
             .borderRadius(10)
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.onBack();
             })
@@ -1779,6 +1806,7 @@ export struct ExamView {
     .height('100%')
     .align(Alignment.TopStart)
     .scrollBar(BarState.Off)
+    .transition(Motion.panelSwitch())
   }
 
   @Builder
@@ -1790,6 +1818,7 @@ export struct ExamView {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.p().primary)
           .padding({ left: 6, right: 8, top: 8, bottom: 8 })
+          .clickEffect(MotionPress.light)
           .onClick(() => {
             if (this.phase === EXAM_RUNNING) {
               this.dialog = 1;
@@ -1827,6 +1856,7 @@ export struct ExamView {
             .borderRadius(10)
             .padding({ left: 12, right: 12, top: 7, bottom: 7 })
             .margin({ left: 6 })
+            .clickEffect(MotionPress.light)
             .onClick(() => {
               this.dialog = 2;
             })
@@ -1857,6 +1887,7 @@ export struct ExamView {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.p().primary)
           .padding({ left: 12, right: 6, top: 5, bottom: 5 })
+          .clickEffect(MotionPress.light)
           .onClick(() => {
             this.sheetOpen = true;
           })
@@ -1873,7 +1904,11 @@ export struct ExamView {
       Scroll(this.scroller) {
         Column() {
           ForEach(this.visibleQuestion(), (q: Question) => {
-            this.questionBody(q)
+            Column() {
+              this.questionBody(q)
+            }
+            .width('100%')
+            .transition(Motion.questionSwitch(this.qNavForward))
           }, (q: Question) => q.qid + '_exam_' + this.index + '_' + this.phase + '_' + this.resultTick + '_' +
             this.selected.join('') + '_' + this.dark)
         }
@@ -1897,6 +1932,7 @@ export struct ExamView {
           .border({ width: 1, color: this.p().border, radius: 10 })
           .borderRadius(10)
           .opacity(this.index > 0 ? 1 : 0.5)
+          .clickEffect(this.index > 0 ? MotionPress.light : null)
           .onClick(() => {
             this.prev();
           })
@@ -1915,6 +1951,7 @@ export struct ExamView {
               .padding({ left: 16, right: 16, top: 10, bottom: 10 })
               .backgroundColor(this.p().primary)
               .borderRadius(10)
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.dialog = 2;
               })
@@ -1927,6 +1964,7 @@ export struct ExamView {
               .padding({ left: 16, right: 16, top: 10, bottom: 10 })
               .backgroundColor(this.p().primaryContainer)
               .borderRadius(10)
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.next();
               })
@@ -1941,6 +1979,7 @@ export struct ExamView {
               .padding({ left: 14, right: 14, top: 10, bottom: 10 })
               .backgroundColor(this.p().primaryContainer)
               .borderRadius(10)
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.phase = EXAM_RESULT;
               })
@@ -1953,6 +1992,7 @@ export struct ExamView {
               .padding({ left: 16, right: 16, top: 10, bottom: 10 })
               .backgroundColor(this.p().primaryContainer)
               .borderRadius(10)
+              .clickEffect(MotionPress.light)
               .onClick(() => {
                 this.next();
               })
@@ -1967,6 +2007,7 @@ export struct ExamView {
     }
     .width('100%')
     .height('100%')
+    .transition(Motion.panelSwitch())
   }
 
   build() {
